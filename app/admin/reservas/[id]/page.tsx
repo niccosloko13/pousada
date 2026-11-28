@@ -110,8 +110,8 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
               <span className="font-semibold text-slate-900">Check-out:</span> {reservation.checkoutAt.toLocaleString("pt-BR")}
             </p>
             <p>
-              <span className="font-semibold text-slate-900">Hóspedes:</span> {reservation.adults} adultos · {reservation.childrenFree} crianças 0-6 ·{" "}
-              {reservation.childrenHalf} crianças 7-12
+              <span className="font-semibold text-slate-900">Hóspedes:</span> {reservation.adults} adultos · {reservation.childrenFree} crianças 0-7 ·{" "}
+              {reservation.childrenHalf} crianças 8-12
             </p>
             {reservation.arrivalTime ? (
               <p>
