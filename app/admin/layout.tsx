@@ -4,15 +4,15 @@ import { AdminFrame } from "@/components/admin/AdminFrame";
 export const metadata: Metadata = {
   title: "Pousada Admin",
   applicationName: "Pousada Admin",
-  manifest: "/admin/manifest.webmanifest",
+  manifest: "/admin-manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Pousada Admin",
   },
   icons: {
-    icon: "/icon.png",
-    apple: "/apple-icon.png",
+    icon: "/icon",
+    apple: "/apple-icon",
   },
 };
 
