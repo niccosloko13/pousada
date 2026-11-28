@@ -457,7 +457,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                 {props.checkin} → {props.checkout}
               </p>
               <p className="text-xs text-slate-600">
-                {props.adults} adultos · {props.childrenFree} crianças 0-6 · {props.childrenHalf} crianças 7-12 · {props.quartos} quarto(s)
+                {props.adults} adultos · {props.childrenFree} crianças 0-7 · {props.childrenHalf} crianças 8-12 · {props.quartos} quarto(s)
               </p>
             </div>
 
@@ -480,11 +480,11 @@ export function CheckoutClient(props: CheckoutClientProps) {
                   <span className="font-semibold text-slate-900">{formatCurrencyBRL(props.breakdown.adultsTotal)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-600">Crianças 7-12 (meia)</span>
+                  <span className="text-slate-600">Crianças 8-12 (meia)</span>
                   <span className="font-semibold text-slate-900">{formatCurrencyBRL(props.breakdown.childrenHalfTotal)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-600">Crianças 0-6</span>
+                  <span className="text-slate-600">Crianças 0-7</span>
                   <span className="font-semibold text-emerald-700">Não paga</span>
                 </div>
               </div>
@@ -533,7 +533,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
               )}
 
               <p className="mt-2 text-xs text-slate-600">
-                Regras de crianças: 0-6 não paga, 7-12 paga meia, 13+ conta como adulto na tarifa. Valores calculados com base nas regras atuais da pousada.
+                Regras de crianças: 0-7 não paga, 8-12 paga meia, 13+ conta como adulto na tarifa. Valores calculados com base nas regras atuais da pousada.
               </p>
             </div>
           </div>
