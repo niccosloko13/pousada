@@ -74,8 +74,8 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
 
       const pricing = searchReady ? computeStayPricing(room, checkinRaw, checkoutRaw, adultos, criancasFree, criancasHalf) : null;
 
-      const checkinAt = searchReady ? new Date(`${checkinRaw}T15:00:00`) : null;
-      const checkoutAt = searchReady ? new Date(`${checkoutRaw}T11:00:00`) : null;
+      const checkinAt = searchReady ? new Date(`${checkinRaw}T13:00:00`) : null;
+      const checkoutAt = searchReady ? new Date(`${checkoutRaw}T15:00:00`) : null;
       const availability =
         searchReady && checkinAt && checkoutAt ? await checkAvailability(room.id, { checkin: checkinAt, checkout: checkoutAt }) : null;
 
@@ -203,14 +203,14 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
             <div className="rounded-lg bg-slate-50 px-3 py-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Hóspedes</p>
               <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                {adultos} adultos · {criancasFree} crianças 0-6 · {criancasHalf} crianças 7-12 · {quartos} quarto(s)
+                {adultos} adultos · {criancasFree} crianças 0-7 · {criancasHalf} crianças 8-12 · {quartos} quarto(s)
               </p>
             </div>
           </div>
 
           <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2">
             <p className="text-xs text-slate-700">
-              <span className="font-semibold text-slate-900">Regras rápidas:</span> 0-6 não paga · 7-12 meia tarifa · 13+ adulto · casa: mínimo {HOUSE_MIN_GUESTS} pessoas e {HOUSE_MIN_NIGHTS} diárias.
+              <span className="font-semibold text-slate-900">Regras rápidas:</span> 0-7 não paga · 8-12 meia tarifa · 13+ adulto · casa: mínimo {HOUSE_MIN_GUESTS} pessoas e {HOUSE_MIN_NIGHTS} diárias.
             </p>
           </div>
 
