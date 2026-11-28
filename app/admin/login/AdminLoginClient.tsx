@@ -134,6 +134,11 @@ export function AdminLoginClient({ expiredByIdle }: AdminLoginClientProps) {
           {loading ? "Autenticando..." : !csrfReady ? "Preparando segurança..." : "Entrar no admin"}
         </button>
       </form>
+
+      <div className="mt-5 rounded-xl border border-cyan-100 bg-cyan-50 px-3 py-3 text-xs leading-relaxed text-cyan-950">
+        <p className="font-bold">Instalar no iPhone</p>
+        <p className="mt-1">Abra esta página no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”. O painel abrirá como um aplicativo.</p>
+      </div>
     </div>
   );
 }
