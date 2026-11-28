@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: "/admin",
+    id: "/admin/",
     name: "Pousada Paraíso das Pedrinhas — Administração",
     short_name: "Pousada Admin",
     description: "Painel administrativo da Pousada Paraíso das Pedrinhas",
-    start_url: "/admin",
+    start_url: "/admin/login",
     scope: "/admin/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
