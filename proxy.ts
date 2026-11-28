@@ -33,9 +33,10 @@ export async function proxy(request: NextRequest) {
   const isLoginRoute = pathname === "/admin/login";
   const isApiAdmin = pathname.startsWith("/api/admin");
   const isPublicAdminApi = pathname === "/api/admin/auth/login" || pathname === "/api/admin/auth/csrf";
+  const isPublicAdminPwaAsset = pathname === "/admin/manifest.webmanifest" || pathname === "/admin/sw.js";
   const authed = await isAuthenticated(request);
 
-  if (!authed && !isLoginRoute && !isPublicAdminApi) {
+  if (!authed && !isLoginRoute && !isPublicAdminApi && !isPublicAdminPwaAsset) {
     if (isApiAdmin) {
       return NextResponse.json({ ok: false, error: "SESSION_EXPIRED" }, { status: 401 });
     }
