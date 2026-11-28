@@ -21,6 +21,10 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
   const [csrfToken, setCsrfToken] = useState("");
 
   useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
+    }
+
     fetch("/api/admin/auth/csrf", { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.json())
       .then((json: { csrfToken?: string }) => {
