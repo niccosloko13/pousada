@@ -198,8 +198,8 @@ export function BookingSearchBar({ compact = false, initialValues, autoFocusDate
             <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
               {[
                 { key: "adultos", label: "Adultos", min: 1 },
-                { key: "criancasFree", label: "Crianças 0-6 (não paga)", min: 0 },
-                { key: "criancasHalf", label: "Crianças 7-12 (meia)", min: 0 },
+                { key: "criancasFree", label: "Crianças 0-7 (não paga)", min: 0 },
+                { key: "criancasHalf", label: "Crianças 8-12 (meia)", min: 0 },
                 { key: "quartos", label: "Quartos", min: 1 },
               ].map((item) => (
                 <div key={item.key} className="flex items-center justify-between py-2">
