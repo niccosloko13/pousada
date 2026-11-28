@@ -172,8 +172,8 @@ export default async function ReservaSucessoPage({ searchParams }: PageProps) {
                 <span className="font-semibold text-slate-900">Noites:</span> {reservation.nights}
               </p>
               <p>
-                <span className="font-semibold text-slate-900">Hóspedes:</span> {reservation.adults} adultos · {reservation.childrenFree} crianças 0-6 ·{" "}
-                {reservation.childrenHalf} crianças 7-12
+                <span className="font-semibold text-slate-900">Hóspedes:</span> {reservation.adults} adultos · {reservation.childrenFree} crianças 0-7 ·{" "}
+                {reservation.childrenHalf} crianças 8-12
               </p>
               <p>
                 <span className="font-semibold text-slate-900">Subtotal:</span> {formatCurrencyBRL(subtotal)}
@@ -214,7 +214,7 @@ export default async function ReservaSucessoPage({ searchParams }: PageProps) {
                 Check-in e boas-vindas
               </p>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-800">
-                <li>Horário padrão de check-in: a partir das 15h. Check-out até 11h.</li>
+                <li>Horário padrão de check-in: a partir das 13h. Check-out até 15h.</li>
                 <li>Traga um documento com foto do responsável pela reserva.</li>
                 <li>Se o pagamento ainda estiver “em processamento” (Pix), aguarde a aprovação — você pode atualizar esta página.</li>
               </ul>
