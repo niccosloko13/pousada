@@ -1,10 +1,10 @@
 {
-  "id": "/admin/",
+  "id": "/admin",
   "name": "Pousada Paraíso das Pedrinhas — Administração",
   "short_name": "Pousada Admin",
   "description": "Painel administrativo da Pousada Paraíso das Pedrinhas",
   "start_url": "/admin/login",
-  "scope": "/admin/",
+  "scope": "/admin",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "background_color": "#f1f5f9",
