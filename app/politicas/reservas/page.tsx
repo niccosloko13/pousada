@@ -15,7 +15,7 @@ export default function PoliticaReservasPage() {
             <p>A reserva é considerada confirmada após identificação e compensação do pagamento do sinal.</p>
             <p>Valores, datas e disponibilidade permanecem sujeitos à confirmação do pagamento dentro do prazo da pré-reserva.</p>
             <p>Pedidos de alteração de datas são avaliados conforme disponibilidade e políticas internas vigentes no período solicitado.</p>
-            <p>Horário padrão: check-in a partir das 15h e check-out até 11h, salvo negociação prévia com a equipe.</p>
+            <p>Horário padrão: check-in a partir das 13h e check-out até 15h, salvo negociação prévia com a equipe.</p>
           </div>
         </article>
       </main>
