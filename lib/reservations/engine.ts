@@ -90,8 +90,8 @@ export async function createPendingReservation(input: {
   if (!room) throw new Error("ROOM_NOT_FOUND");
   if (!room.isActive) throw new Error("ROOM_INACTIVE");
 
-  const checkinAt = new Date(`${input.checkin}T15:00:00`);
-  const checkoutAt = new Date(`${input.checkout}T11:00:00`);
+  const checkinAt = new Date(`${input.checkin}T13:00:00`);
+  const checkoutAt = new Date(`${input.checkout}T15:00:00`);
   if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt) {
     throw new Error("INVALID_DATE_RANGE");
   }
