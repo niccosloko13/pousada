@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   const user = await prisma.adminUser.findUnique({ where: { email } });
   const valid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
 
-  if (!user || !user.isActive || !valid) {
+  if (!user || !user.isActive || (user.expiresAt && user.expiresAt <= new Date()) || !valid) {
     await writeAdminAuditLog({
       adminUserId: user?.id ?? null,
       action: "admin.login.failed",
