@@ -71,7 +71,7 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
         </div>
 
         <div className="mt-5">
-          <AdminReservationActions reservationId={reservation.id} reservationStatus={reservation.status} paymentStatus={latestPayment?.status ?? null} />
+          <AdminReservationActions reservationId={reservation.id} reservationStatus={reservation.status} paymentStatus={latestPayment?.status ?? null} paymentProvider={latestPayment?.provider ?? null} />
           <p className="mt-2 text-xs text-slate-600">
             “Confirmar” só habilita quando o pagamento estiver aprovado, mantendo coerência entre financeiro e ocupação.
           </p>
