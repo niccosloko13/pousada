@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { SavedPixCheckout } from "@/components/reservation/SavedPixCheckout";
 
@@ -45,7 +46,7 @@ export default async function ReservaPixPage({ searchParams }: Props) {
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-4xl space-y-5">
-        <a href="/" className="text-sm font-bold text-cyan-800 hover:underline">Pousada Paraíso das Pedrinhas</a>
+        <Link href="/" className="text-sm font-bold text-cyan-800 hover:underline">Pousada Paraíso das Pedrinhas</Link>
         <header className="rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Pagamento da reserva</p>
           <h1 className="mt-2 text-2xl font-black sm:text-3xl">Seu Pix da pousada</h1>
