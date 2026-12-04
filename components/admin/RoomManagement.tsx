@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BedDouble, Check, Loader2, Pencil, Plus, Save, X } from "lucide-react";
+import { BedDouble, Loader2, Pencil, Plus, Save, X } from "lucide-react";
 
 type Room = {
   id: string;
