@@ -4,8 +4,8 @@ import { createStaticPixPayload, isValidPixCode, pixCrc16 } from "../lib/pix/pay
 
 const config={
   mode:"key" as const,
-  key:"teste@example.com",
-  keyType:"email" as const,
+  key:"11222333000181",
+  keyType:"cnpj" as const,
   recipient:"POUSADA PARAISO",
   city:"SAO PAULO",
   copyPaste:"",
@@ -21,7 +21,7 @@ test("generates a valid PIX BR Code with CRC16",()=>{
 
 test("rejects tampered Pix copy and paste code",()=>{
   const code=createStaticPixPayload(config);
-  const tampered=code.replace("teste@example.com","outra@example.com");
+  const tampered=code.replace("11222333000181","11222333000182");
   assert.equal(isValidPixCode(tampered),false);
 });
 
