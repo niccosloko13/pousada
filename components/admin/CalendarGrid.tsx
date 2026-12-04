@@ -144,7 +144,7 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
                 className={`border-r border-slate-100 px-1 py-3 text-center text-[11px] font-semibold ${
                   day.isToday ? "bg-cyan-50 text-cyan-900" : day.isWeekend ? "bg-slate-50 text-slate-600" : "text-slate-700"
                 }`}
-                title={new Date(`${day.iso}T00:00:00`).toLocaleDateString("pt-BR")}
+                title={formatBrazilDate(brazilDateTime(day.iso, "12:00"))}
               >
                 <p className="uppercase">{day.label.replace(".", "")}</p>
                 <p className={`text-sm font-black ${day.isToday ? "text-cyan-900" : ""}`}>{day.dayNumber}</p>
