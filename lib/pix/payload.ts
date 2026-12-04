@@ -25,13 +25,27 @@ function emv(id:string,value:string):string {
   return id+String(bytes).padStart(2,"0")+value;
 }
 
-export function createStaticPixPayload(config: ManualPixConfig): string {
-  if (!config.key.trim() || config.key.length>77) throw new Error("INVALID_PIX_KEY");
+export function isValidCnpj(value: string): boolean {
+  const digits = value.replace(/\D/g, "");
+  if (!/^\d{14}$/.test(digits) || /^(\d)\1{13}$/.test(digits)) return false;
+  const validate = (length: number) => {
+    const weights = length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2];
+    const sum = weights.reduce((acc, w, i) => acc + Number(digits[i]) * w, 0);
+    const digit = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+    return digit === Number(digits[length]);
+  };
+  return validate(12) && validate(13);
+}
+
+export function createStaticPixPayload(config: ManualPixConfig, amount?: number): string {
+  if (!isValidCnpj(config.key)) throw new Error("INVALID_PIX_CNPJ");
   const recipient=config.recipient.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   const city=config.city.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   if (recipient.length<2 || recipient.length>25 || city.length<2 || city.length>15) throw new Error("INVALID_PIX_RECEIVER");
-  const merchantAccount=emv("00","br.gov.bcb.pix")+emv("01",config.key.trim());
-  const raw=emv("00","01")+emv("26",merchantAccount)+emv("52","0000")+emv("53","986")+
+  const merchantAccount=emv("00","br.gov.bcb.pix")+emv("01",config.key.replace(/\D/g,""));
+  if (amount !== undefined && (!Number.isFinite(amount) || amount <= 0 || amount > 999999)) throw new Error("INVALID_PIX_AMOUNT");
+  const amountField = amount === undefined ? "" : emv("54",amount.toFixed(2));
+  const raw=emv("00","01")+emv("26",merchantAccount)+emv("52","0000")+emv("53","986")+amountField+
     emv("58","BR")+emv("59",recipient)+emv("60",city)+emv("62",emv("05","***"))+"6304";
   return raw+pixCrc16(raw);
 }
