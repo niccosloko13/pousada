@@ -6,6 +6,7 @@ import { validateAdminCsrf } from "@/lib/adminCsrf";
 import { assertAdminLoginRateLimit, clearAdminLoginAttempts } from "@/lib/adminRateLimit";
 import { getClientIp } from "@/lib/security/request";
 import { prisma } from "@/lib/prisma";
+import { shouldForceAdminPasswordChange } from "@/lib/adminPasswordPolicy";
 
 type LoginBody = {
   email?: string;
@@ -86,11 +87,12 @@ export async function POST(request: Request) {
   });
 
   await clearAdminLoginAttempts(ip, email);
+  const mustChangePassword = shouldForceAdminPasswordChange(updatedUser);
   const token = await createAdminSessionToken({
     userId: updatedUser.id,
     email: updatedUser.email,
     sessionVersion: updatedUser.sessionVersion,
-    mustChangePassword: updatedUser.mustChangePassword,
+    mustChangePassword,
   });
 
   await writeAdminAuditLog({
@@ -99,10 +101,10 @@ export async function POST(request: Request) {
     resource: "auth",
     ip,
     userAgent,
-    metadata: { email: updatedUser.email, forcedPasswordChange: updatedUser.mustChangePassword },
+    metadata: { email: updatedUser.email, forcedPasswordChange: mustChangePassword },
   });
 
-  const response = NextResponse.json({ ok: true, mustChangePassword: updatedUser.mustChangePassword });
+  const response = NextResponse.json({ ok: true, mustChangePassword });
   const cookieOptions = {
     httpOnly: true,
     sameSite: "strict" as const,
