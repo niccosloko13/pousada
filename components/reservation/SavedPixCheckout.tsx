@@ -80,11 +80,31 @@ export function SavedPixCheckout({
         }
 
         if (response.ok) {
-          const result = (await response.json()) as { ok?: boolean; state?: PaymentState };
+          const result = (await response.json()) as {
+            ok?: boolean;
+            state?: PaymentState;
+            paymentStatus?: string;
+            reservationStatus?: string;
+            expiresAt?: string | null;
+          };
           if (result.ok && result.state) {
             if (active) {
               setStatus(result.state);
               setLastCheckedAt(new Date().toLocaleTimeString("pt-BR"));
+            }
+
+            const expiryTime = result.expiresAt ? new Date(result.expiresAt).getTime() : Number.NaN;
+            const awaitingManualPixCheck =
+              result.state === "expired" &&
+              result.paymentStatus === "PENDING" &&
+              ["PENDING_PAYMENT", "EXPIRED"].includes(result.reservationStatus ?? "") &&
+              Number.isFinite(expiryTime) &&
+              Date.now() <= expiryTime + 24 * 60 * 60 * 1000;
+
+            if (result.state === "expired" && awaitingManualPixCheck) {
+              attempts += 1;
+              if (active) timer = window.setTimeout(checkStatus, 60_000);
+              return;
             }
             if (result.state !== "pending") return;
           }
@@ -161,7 +181,7 @@ export function SavedPixCheckout({
         ? "O pagamento não foi confirmado"
         : "Não foi possível consultar esta reserva";
     const message = status === "expired"
-      ? "Não realize o pagamento por este código. Fale com a recepção para consultar novamente a disponibilidade."
+      ? "O prazo terminou. Se você já realizou o Pix, aguarde a conferência da equipe e não pague novamente. A confirmação dependerá da disponibilidade da acomodação. Se ainda não pagou, fale com a recepção antes de utilizar este código."
       : status === "rejected"
         ? "A pousada ainda não identificou um pagamento válido para esta reserva. Entre em contato antes de tentar novamente."
         : "Reabra o link recebido da pousada ou entre em contato com a recepção.";
