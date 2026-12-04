@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldForceAdminPasswordChange } from "../lib/adminPasswordPolicy";
+import { canUseTemporaryAdminBootstrap, shouldForceAdminPasswordChange } from "../lib/adminPasswordPolicy";
 
 const expiry = new Date("2026-12-05T12:00:00.000Z");
 
@@ -34,4 +34,27 @@ test("explicit password rotation requirement always wins", () => {
     expiresAt: null,
     passwordChangedAt: new Date("2026-12-04T16:00:00.000Z"),
   }), true);
+});
+
+test("temporary bootstrap credential is accepted only before expiry and first rotation", () => {
+  assert.equal(canUseTemporaryAdminBootstrap({
+    mustChangePassword: false,
+    expiresAt: expiry,
+    passwordChangedAt: null,
+  }, new Date("2026-12-04T16:00:00.000Z")), true);
+  assert.equal(canUseTemporaryAdminBootstrap({
+    mustChangePassword: false,
+    expiresAt: expiry,
+    passwordChangedAt: new Date("2026-12-04T16:00:00.000Z"),
+  }, new Date("2026-12-04T16:00:00.000Z")), false);
+  assert.equal(canUseTemporaryAdminBootstrap({
+    mustChangePassword: false,
+    expiresAt: expiry,
+    passwordChangedAt: null,
+  }, new Date("2026-12-06T00:00:00.000Z")), false);
+  assert.equal(canUseTemporaryAdminBootstrap({
+    mustChangePassword: false,
+    expiresAt: null,
+    passwordChangedAt: null,
+  }, new Date("2026-12-04T16:00:00.000Z")), false);
 });
