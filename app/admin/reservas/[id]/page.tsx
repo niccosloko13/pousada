@@ -32,7 +32,13 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
   const breakdown = reservation.breakdown as Record<string, unknown> | null;
   const isTestReservation =
     reservation.notes?.includes("[TESTE_GRATIS]") || breakdown?.testReservation === true || breakdown?.voucherCode === "GRATIS";
-  const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE";
+  const originLabel =
+    reservation.externalSource === "reception" ? "RECEPÇÃO" :
+    reservation.externalSource === "whatsapp" ? "WHATSAPP" :
+    reservation.externalSource === "telephone" ? "TELEFONE" :
+    reservation.channel === "BOOKING_COM" ? "BOOKING" :
+    reservation.channel === "AIRBNB" ? "AIRBNB" :
+    reservation.channel === "DIRECT_WEB" ? "SITE" : "OUTRO";
 
   return (
     <div className="space-y-4">
