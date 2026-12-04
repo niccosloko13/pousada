@@ -2,7 +2,6 @@ import pousada from "@/data/pousada.json";
 import { prisma } from "@/lib/prisma";
 
 let seedInFlight: Promise<void> | null = null;
-let syncChecked = false;
 
 function parseCapacity(capacity: string) {
   const match = capacity.match(/(\d+)/g);
@@ -96,7 +95,6 @@ export async function ensureRoomsSeeded() {
 
   await seedInFlight;
   seedInFlight = null;
-  syncChecked = true;
   const finalCount = await prisma.room.count();
   console.warn(`[reservations] Room catalog synchronized. Loaded rooms: ${finalCount}`);
   return { seeded: true, count: finalCount };
