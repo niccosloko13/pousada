@@ -82,6 +82,7 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
   });
 
   const blockingStatuses: ReservationStatus[] = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"];
+  const now = new Date();
 
   const [rooms, reservations, blockedDates] = await Promise.all([
     prisma.room.findMany({
@@ -93,6 +94,11 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
         status: { in: blockingStatuses },
         checkinAt: { lt: monthEndExclusive },
         checkoutAt: { gt: monthStart },
+        OR: [
+          { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+          { expiresAt: null },
+          { expiresAt: { gt: now } },
+        ],
       },
       select: {
         id: true,
