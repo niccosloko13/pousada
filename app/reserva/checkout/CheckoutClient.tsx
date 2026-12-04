@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { CheckCircle2, Coffee, Loader2, Lock, ShieldCheck, Ticket, Timer, Wallet, XCircle } from "lucide-react";
 import type { StayBreakdown } from "@/lib/reservations/pricing";
 import { formatCurrencyBRL } from "@/lib/reservation";
@@ -29,14 +30,6 @@ type CheckoutClientProps = {
 
 type StepKey = "dados" | "pagamento";
 
-function normalizeVoucher(input: string) {
-  return input
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toUpperCase()
-    .trim();
-}
-
 export function CheckoutClient(props: CheckoutClientProps) {
   const [step, setStep] = useState<StepKey>("dados");
   const [name, setName] = useState("");
@@ -49,39 +42,26 @@ export function CheckoutClient(props: CheckoutClientProps) {
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [voucherInput, setVoucherInput] = useState("");
-  const [appliedVoucher, setAppliedVoucher] = useState<string | null>(null);
-  const [voucherFeedback, setVoucherFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
+  const [pixCode, setPixCode] = useState("");
+  const [qrImage, setQrImage] = useState("");
+  const [reservationCode, setReservationCode] = useState("");
+  const [pixAmount, setPixAmount] = useState(0);
+  const [pixExpiresAt, setPixExpiresAt] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!pixCode) return;
+    QRCode.toDataURL(pixCode, {errorCorrectionLevel:"M",width:320,margin:3, color:{dark:"#111827",light:"#FFFFFF"}})
+      .then(setQrImage)
+      .catch(() => setError("Não foi possível gerar o QR Code. Use o código Pix Copia e Cola."));
+  },[pixCode]);
 
   const pricing = useMemo(() => {
-    const normalizedApplied = appliedVoucher ? normalizeVoucher(appliedVoucher) : "";
     const totalHospedagem = props.breakdown.total;
-    const discount = normalizedApplied === "GRATIS" ? totalHospedagem : 0;
-    const total = Math.max(0, totalHospedagem - discount);
-    const signalDueNow = Number((total * 0.5).toFixed(2));
-    const remainingAtCheckin = Number((total - signalDueNow).toFixed(2));
-    const isFreeTest = normalizedApplied === "GRATIS";
+    const signalDueNow = Number((totalHospedagem * 0.5).toFixed(2));
+    const remainingAtCheckin = Number((totalHospedagem - signalDueNow).toFixed(2));
     const perNightLine = props.breakdown.pricingModel === "por_pessoa" ? "Tarifa por pessoa por diária" : "Diária base (casal)";
-    return { perNightLine, totalHospedagem, discount, total, signalDueNow, remainingAtCheckin, isFreeTest };
-  }, [appliedVoucher, props.breakdown.pricingModel, props.breakdown.total]);
-
-  function applyVoucher() {
-    const normalized = normalizeVoucher(voucherInput);
-    if (!normalized) {
-      setAppliedVoucher(null);
-      setVoucherFeedback(null);
-      return;
-    }
-
-    if (normalized === "GRATIS") {
-      setAppliedVoucher(voucherInput);
-      setVoucherFeedback({ kind: "ok", message: "Voucher GRÁTIS aplicado. Total zerado para teste de fluxo." });
-      return;
-    }
-
-    setAppliedVoucher(null);
-    setVoucherFeedback({ kind: "error", message: "Voucher inválido para este ambiente." });
-  }
+    return { perNightLine,totalHospedagem,discount:0,total:totalHospedagem,signalDueNow,remainingAtCheckin,isFreeTest:false };
+  },[props.breakdown.pricingModel,props.breakdown.total]);
 
   async function startPayment() {
     setError(null);
@@ -105,19 +85,19 @@ export function CheckoutClient(props: CheckoutClientProps) {
           },
           arrivalTime: arrivalTime || undefined,
           notes: notes ? `${notes}${whatsappOptIn ? " | Quero atualizações por WhatsApp." : ""}` : whatsappOptIn ? "Quero atualizações por WhatsApp." : undefined,
-          voucherCode: appliedVoucher ?? undefined,
         }),
       });
 
       const json = (await response.json()) as {
         ok?: boolean;
-        checkoutUrl?: string;
-        completionUrl?: string;
-        mode?: string;
+        pixCode?: string;
+        reservationCode?: string;
+        amount?: number;
+        expiresAt?: string;
         error?: string;
       };
 
-      if (!response.ok || !json.ok || (!json.checkoutUrl && !json.completionUrl)) {
+      if (!response.ok || !json.ok || !json.pixCode || !json.reservationCode) {
         if (json.error === "ROOM_NOT_AVAILABLE") {
           setError("Este quarto acabou de ser reservado para essas datas. Volte e escolha outra acomodação.");
         } else if (json.error === "ROOM_INACTIVE") {
@@ -130,8 +110,8 @@ export function CheckoutClient(props: CheckoutClientProps) {
           setError("A casa exige mínimo de 10 pessoas.");
         } else if (json.error === "HOUSE_MIN_NIGHTS") {
           setError("A casa exige estadia mínima de 2 diárias.");
-        } else if (json.error === "MP_NOT_CONFIGURED") {
-          setError("Mercado Pago não está configurado neste ambiente. Para testar fluxo completo, aplique o voucher GRÁTIS.");
+        } else if (json.error === "PIX_NOT_CONFIGURED" || json.error === "INVALID_PIX_CONFIG") {
+          setError("A pousada ainda não configurou o Pix. Entre em contato com a recepção.");
         } else {
           setError("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
         }
@@ -139,14 +119,12 @@ export function CheckoutClient(props: CheckoutClientProps) {
         return;
       }
 
-      if (json.completionUrl) {
-        window.location.href = json.completionUrl;
-        return;
-      }
-      if (json.checkoutUrl) {
-        window.location.href = json.checkoutUrl;
-        return;
-      }
+      setPixCode(json.pixCode);
+      setReservationCode(json.reservationCode);
+      setPixAmount(json.amount ?? pricing.signalDueNow);
+      setPixExpiresAt(json.expiresAt ?? "");
+      setStep("pagamento");
+      setLoading(false);
     } catch {
       setError("Falha de conexão. Verifique sua internet e tente novamente.");
       setLoading(false);
@@ -165,7 +143,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                 <p className="mt-2 text-sm text-slate-200">Experiência premium com confirmação rápida e total transparência de valores.</p>
               </div>
               <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-semibold text-cyan-100 backdrop-blur">
-                {props.mercadoPagoPublicKey ? "Ambiente de pagamento pronto" : "Configure MERCADOPAGO_ACCESS_TOKEN para pagamento real"}
+                Pagamento Pix diretamente à pousada
               </div>
             </div>
           </div>
@@ -322,48 +300,21 @@ export function CheckoutClient(props: CheckoutClientProps) {
               <div className="mt-7 space-y-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
                   <h3 className="text-xl font-black tracking-tight text-slate-900">Pagamento seguro</h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {pricing.isFreeTest
-                      ? "Voucher GRÁTIS ativo: esta reserva de teste será confirmada sem redirecionamento para pagamento externo."
-                    : "Você verá o valor total da hospedagem, mas paga apenas 50% agora como sinal de pré-reserva. O restante é pago no check-in."}
-                  </p>
+                  <p className="mt-1 text-sm text-slate-600">Você paga 50% de sinal por Pix diretamente à pousada e o restante no check-in. O pagamento será conferido pela recepção, sem aprovação automática.</p>
 
-                  <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                    <p className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <Ticket className="h-4 w-4 text-cyan-700" />
-                      Voucher/Cupom
-                    </p>
-                    <p className="mt-1 text-xs text-slate-600">Para teste de fluxo neste ambiente, use o código: GRÁTIS</p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        value={voucherInput}
-                        onChange={(event) => setVoucherInput(event.target.value)}
-                        placeholder="Digite seu voucher"
-                        className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none ring-cyan-500/40 transition focus:border-cyan-600 focus:ring-4"
-                      />
-                      <button
-                        type="button"
-                        onClick={applyVoucher}
-                        className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition hover:bg-slate-800"
-                      >
-                        Aplicar voucher
-                      </button>
+                  {pixCode ? (
+                    <div className="mt-5 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
+                      <p className="font-black text-emerald-950">Pré-reserva {reservationCode} — aguardando pagamento</p>
+                      <p className="text-2xl font-black text-emerald-900">{formatCurrencyBRL(pixAmount)}</p>
+                      {qrImage ? <img src={qrImage} alt="QR Code Pix da pousada" width={320} height={320} className="mx-auto max-w-full rounded-xl border border-emerald-100 bg-white p-2" /> : <p>Gerando QR Code...</p>}
+                      <label className="block text-left text-xs font-bold text-slate-800">Pix Copia e Cola
+                        <textarea readOnly rows={3} value={pixCode} className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs" />
+                      </label>
+                      <button type="button" className="h-12 w-full rounded-xl bg-slate-950 px-4 font-bold text-white" onClick={async()=>{await navigator.clipboard.writeText(pixCode);setCopied(true);}}>{copied?"Código copiado":"Copiar código Pix"}</button>
+                      <p className="text-sm text-amber-950">O envio do Pix não confirma automaticamente sua reserva. Envie o comprovante à recepção para conferência.</p>
+                      {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {new Date(pixExpiresAt).toLocaleString("pt-BR")}</p> : null}
                     </div>
-                    {voucherFeedback ? (
-                      <p
-                        className={`mt-3 inline-flex items-center gap-1 text-xs font-semibold ${
-                          voucherFeedback.kind === "ok" ? "text-emerald-700" : "text-rose-700"
-                        }`}
-                      >
-                        {voucherFeedback.kind === "ok" ? (
-                          <CheckCircle2 className="h-4 w-4" />
-                        ) : (
-                          <XCircle className="h-4 w-4" />
-                        )}
-                        {voucherFeedback.message}
-                      </p>
-                    ) : null}
-                  </div>
+                  ) : null}
 
                   <div className="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3">
                     <LegalEntityMini tone="light" />
@@ -377,7 +328,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                       <Lock className="mt-0.5 h-4 w-4 text-cyan-800" />
                       <div>
                         <p className="text-sm font-bold text-slate-900">Ambiente cifrado</p>
-                        <p className="mt-1 text-xs text-slate-700">Processamento pelo Mercado Pago, com antifraude e suporte a Pix.</p>
+                        <p className="mt-1 text-xs text-slate-700">Pagamento por Pix diretamente à pousada, com confirmação manual.</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
@@ -411,20 +362,18 @@ export function CheckoutClient(props: CheckoutClientProps) {
                       <TrustSealBand tone="light" align="end" showLegalLine={false} />
                       <button
                         type="button"
-                        disabled={loading}
+                        disabled={loading || Boolean(pixCode)}
                         onClick={startPayment}
                         className="inline-flex h-12 min-w-[260px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-700 via-cyan-600 to-emerald-600 px-6 text-sm font-black text-white shadow-[0_18px_40px_rgba(8,145,178,0.35)] transition hover:from-cyan-600 hover:via-cyan-500 hover:to-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />}
-                        {pricing.isFreeTest ? "Confirmar reserva de teste" : "Pagar sinal de pré-reserva (50%)"}
+                        {pixCode ? "Pix gerado — aguardando confirmação" : "Gerar Pix para sinal (50%)"}
                       </button>
                     </div>
                   </div>
 
                   <p className="mt-3 text-xs text-slate-600">
-                    {pricing.isFreeTest
-                      ? "Fluxo de teste: o voucher GRÁTIS confirma a reserva sem pagamento externo."
-                    : "Você pagará agora apenas o sinal de 50% no checkout externo do Mercado Pago. O saldo de 50% é pago no check-in."}
+                    "A confirmação depende da conferência da recepção. O saldo de 50% é pago no check-in."
                   </p>
                 </div>
               </div>
@@ -494,13 +443,6 @@ export function CheckoutClient(props: CheckoutClientProps) {
                 <span className="font-semibold text-slate-900">{formatCurrencyBRL(pricing.totalHospedagem)}</span>
               </div>
 
-              {pricing.discount > 0 ? (
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="font-semibold text-emerald-700">Desconto voucher GRÁTIS</span>
-                  <span className="font-extrabold text-emerald-700">- {formatCurrencyBRL(pricing.discount)}</span>
-                </div>
-              ) : null}
-
               <div className="mt-3 rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-800">Sinal para pré-reserva (50%)</p>
                 <p className={`mt-1 text-3xl font-black tracking-tight ${pricing.signalDueNow === 0 ? "text-emerald-700" : "text-cyan-900"}`}>
@@ -514,12 +456,6 @@ export function CheckoutClient(props: CheckoutClientProps) {
                   <span className="font-semibold text-slate-900">Restante no check-in (50%):</span> {formatCurrencyBRL(pricing.remainingAtCheckin)}
                 </p>
               </div>
-
-              {pricing.total === 0 ? (
-                <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-                  Reserva de teste com valor zerado. Ao confirmar, você será direcionado para a página de sucesso sem abrir o Mercado Pago.
-                </p>
-              ) : null}
 
               {props.breakfastIncluded ? (
                 <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-cyan-800">
@@ -552,7 +488,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
             </li>
             <li className="inline-flex items-center gap-2">
               <Timer className="h-4 w-4 text-cyan-700" />
-              Confirmação automática após pagamento aprovado
+              Confirmação pela recepção após conferência do Pix
             </li>
           </ul>
         </article>
