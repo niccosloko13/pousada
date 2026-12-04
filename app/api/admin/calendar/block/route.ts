@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { validateAdminCsrf } from "@/lib/adminCsrf";
 import { prisma } from "@/lib/prisma";
+import { brazilDayBounds } from "@/lib/timezone";
 
 const bodySchema = z.object({
   roomId: z.string().min(1),
@@ -10,13 +11,11 @@ const bodySchema = z.object({
 });
 
 function dayBounds(dateIso: string) {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const start = new Date(year, month - 1, day, 0, 0, 0, 0);
-  const end = new Date(year, month - 1, day + 1, 0, 0, 0, 0);
-  if (start.getFullYear() !== year || start.getMonth() !== month - 1 || start.getDate() !== day) {
+  try {
+    return brazilDayBounds(dateIso);
+  } catch {
     throw new Error("INVALID_DATE");
   }
-  return { start, end };
 }
 
 export async function POST(request: Request) {
