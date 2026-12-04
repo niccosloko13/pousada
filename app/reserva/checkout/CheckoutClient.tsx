@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { formatBrazilDate } from "@/lib/timezone";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { Coffee, Loader2, Lock, ShieldCheck, Timer, Wallet } from "lucide-react";
@@ -30,6 +32,7 @@ type CheckoutClientProps = {
 type StepKey = "dados" | "pagamento";
 
 export function CheckoutClient(props: CheckoutClientProps) {
+  const router = useRouter();
   const [step, setStep] = useState<StepKey>("dados");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,6 +49,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
   const [reservationCode, setReservationCode] = useState("");
   const [pixAmount, setPixAmount] = useState(0);
   const [pixExpiresAt, setPixExpiresAt] = useState("");
+  const [pixCheckoutUrl, setPixCheckoutUrl] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!pixCode) return;
@@ -93,6 +97,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
         reservationCode?: string;
         amount?: number;
         expiresAt?: string;
+        checkoutUrl?: string;
         error?: string;
       };
 
@@ -122,6 +127,11 @@ export function CheckoutClient(props: CheckoutClientProps) {
       setReservationCode(json.reservationCode);
       setPixAmount(json.amount ?? pricing.signalDueNow);
       setPixExpiresAt(json.expiresAt ?? "");
+      setPixCheckoutUrl(json.checkoutUrl ?? "");
+      if (json.checkoutUrl) {
+        router.replace(json.checkoutUrl);
+        return;
+      }
       setStep("pagamento");
       setLoading(false);
     } catch {
@@ -299,19 +309,20 @@ export function CheckoutClient(props: CheckoutClientProps) {
               <div className="mt-7 space-y-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
                   <h3 className="text-xl font-black tracking-tight text-slate-900">Pagamento seguro</h3>
-                  <p className="mt-1 text-sm text-slate-600">Você paga 50% de sinal por Pix diretamente à pousada e o restante no check-in. O pagamento será conferido pela recepção, sem aprovação automática.</p>
+                  <p className="mt-1 text-sm text-slate-600">Você paga 50% de sinal por Pix diretamente à pousada e o restante no check-in. A confirmação será exibida nesta página assim que o recebimento for validado.</p>
 
                   {pixCode ? (
                     <div className="mt-5 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
                       <p className="font-black text-emerald-950">Pré-reserva {reservationCode} — aguardando pagamento</p>
                       <p className="text-2xl font-black text-emerald-900">{formatCurrencyBRL(pixAmount)}</p>
-                      {qrImage ? <img src={qrImage} alt="QR Code Pix da pousada" width={320} height={320} className="mx-auto max-w-full rounded-xl border border-emerald-100 bg-white p-2" /> : <p>Gerando QR Code...</p>}
+                      {qrImage ? <Image src={qrImage} alt="QR Code Pix da pousada" width={320} height={320} unoptimized className="mx-auto max-w-full rounded-xl border border-emerald-100 bg-white p-2" /> : <p>Gerando QR Code...</p>}
                       <label className="block text-left text-xs font-bold text-slate-800">Pix Copia e Cola
                         <textarea readOnly rows={3} value={pixCode} className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs" />
                       </label>
                       <button type="button" className="h-12 w-full rounded-xl bg-slate-950 px-4 font-bold text-white" onClick={async()=>{await navigator.clipboard.writeText(pixCode);setCopied(true);}}>{copied?"Código copiado":"Copiar código Pix"}</button>
+                      {pixCheckoutUrl ? <Link href={pixCheckoutUrl} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Abrir novamente a página deste Pix</Link> : null}
                       <p className="text-sm text-amber-950">O envio do Pix não confirma automaticamente sua reserva. Envie o comprovante à recepção para conferência.</p>
-                      {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {new Date(pixExpiresAt).toLocaleString("pt-BR")}</p> : null}
+                      {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {formatBrazilDate(new Date(pixExpiresAt), { dateStyle: "short", timeStyle: "short" })}</p> : null}
                     </div>
                   ) : null}
 

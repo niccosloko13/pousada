@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { AdminReservationActions } from "@/app/admin/reservations/AdminReservationActions";
 import { prisma } from "@/lib/prisma";
+import { formatBrazilDate } from "@/lib/timezone";
 import { formatCurrencyBRL } from "@/lib/reservation";
 import { HOUSE_MIN_GUESTS, HOUSE_MIN_NIGHTS, HOUSE_PRICE_PER_PERSON, isHouseCategory } from "@/lib/reservations/businessRules";
 
@@ -31,7 +32,13 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
   const breakdown = reservation.breakdown as Record<string, unknown> | null;
   const isTestReservation =
     reservation.notes?.includes("[TESTE_GRATIS]") || breakdown?.testReservation === true || breakdown?.voucherCode === "GRATIS";
-  const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE";
+  const originLabel =
+    reservation.externalSource === "reception" ? "RECEPÇÃO" :
+    reservation.externalSource === "whatsapp" ? "WHATSAPP" :
+    reservation.externalSource === "telephone" ? "TELEFONE" :
+    reservation.channel === "BOOKING_COM" ? "BOOKING" :
+    reservation.channel === "AIRBNB" ? "AIRBNB" :
+    reservation.channel === "DIRECT_WEB" ? "SITE" : "OUTRO";
 
   return (
     <div className="space-y-4">
@@ -106,10 +113,10 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
               <span className="font-semibold text-slate-900">Quarto:</span> {reservation.room.name}
             </p>
             <p>
-              <span className="font-semibold text-slate-900">Check-in:</span> {reservation.checkinAt.toLocaleString("pt-BR")}
+              <span className="font-semibold text-slate-900">Check-in:</span> {formatBrazilDate(reservation.checkinAt, { dateStyle: "short", timeStyle: "short" })}
             </p>
             <p>
-              <span className="font-semibold text-slate-900">Check-out:</span> {reservation.checkoutAt.toLocaleString("pt-BR")}
+              <span className="font-semibold text-slate-900">Check-out:</span> {formatBrazilDate(reservation.checkoutAt, { dateStyle: "short", timeStyle: "short" })}
             </p>
             <p>
               <span className="font-semibold text-slate-900">Hóspedes:</span> {reservation.adults} adultos · {reservation.childrenFree} crianças 0-7 ·{" "}

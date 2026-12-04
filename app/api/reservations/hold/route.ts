@@ -3,7 +3,9 @@ import { z } from "zod";
 import { ensureRoomsSeeded } from "@/lib/reservations/ensureRoomsSeeded";
 import { createPendingReservation } from "@/lib/reservations/engine";
 import { getManualPixConfig } from "@/lib/pix/manualConfig";
-import { createStaticPixPayload, isValidPixCode } from "@/lib/pix/payload";
+import { createStaticPixPayload, customizeStaticPixCopyPaste } from "@/lib/pix/payload";
+import { validatePixConfig } from "@/lib/pix/manualConfig";
+import { prisma } from "@/lib/prisma";
 import { logSecurityEvent } from "@/lib/security/logger";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { getClientIp, isTrustedOrigin } from "@/lib/security/request";
@@ -29,6 +31,13 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // Fail closed until every existing booking is reconciled with this inventory.
+  if (process.env.PUBLIC_BOOKING_ENABLED !== "true") {
+    return NextResponse.json(
+      { ok: false, error: "ONLINE_BOOKING_TEMPORARILY_UNAVAILABLE" },
+      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } },
+    );
+  }
   try {
     const ip = getClientIp(request);
     const originOk = isTrustedOrigin(request);
@@ -55,10 +64,7 @@ export async function POST(request: Request) {
     if (config.mode === "disabled") {
       return NextResponse.json({ ok:false, error:"PIX_NOT_CONFIGURED" }, {status:503});
     }
-    const pixBase = config.mode === "key"
-      ? createStaticPixPayload(config)
-      : config.copyPaste.trim();
-    if (!isValidPixCode(pixBase)) {
+    if (!validatePixConfig(config)) {
       return NextResponse.json({ ok:false, error:"INVALID_PIX_CONFIG" }, {status:503});
     }
 
@@ -72,12 +78,17 @@ export async function POST(request: Request) {
       guest: data.guest,
       arrivalTime: data.arrivalTime,
       notes: data.notes,
-      holdMinutes: 120,
+      holdMinutes: 1440,
       paymentProvider: "MANUAL_PIX",
     });
     const pixCode = config.mode === "key"
-      ? createStaticPixPayload(config, Number(payment.amount))
-      : pixBase;
+      ? createStaticPixPayload(config, Number(payment.amount), reservation.code)
+      : customizeStaticPixCopyPaste(config.copyPaste, Number(payment.amount), reservation.code);
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { provider: "MANUAL_PIX", pixPayload: pixCode },
+    });
+    const checkoutUrl = `/reserva/pix?code=${encodeURIComponent(reservation.code)}&t=${encodeURIComponent(reservation.publicAccessToken ?? "")}`;
 
     return NextResponse.json({
       ok:true,
@@ -88,6 +99,7 @@ export async function POST(request: Request) {
       pixMode:config.mode,
       amount:Number(payment.amount),
       expiresAt:reservation.expiresAt?.toISOString() ?? null,
+      checkoutUrl,
       message:"AGUARDANDO_COMPROVACAO_MANUAL",
     },{headers:{"Cache-Control":"no-store, max-age=0"}});
   } catch (error) {

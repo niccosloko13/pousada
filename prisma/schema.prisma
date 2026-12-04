@@ -195,7 +195,7 @@ model Payment {
   reservationId String
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
-  provider PaymentProvider @default(MERCADOPAGO)
+  provider PaymentProvider @default(MANUAL_PIX)
   status   PaymentStatus   @default(PENDING)
 
   amount   Decimal @db.Decimal(10, 2)
@@ -203,6 +203,7 @@ model Payment {
 
   mpPreferenceId String?
   mpPaymentId    String?
+  pixPayload     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

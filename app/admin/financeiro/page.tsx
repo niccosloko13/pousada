@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { formatBrazilDate } from "@/lib/timezone";
 import Link from "next/link";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { formatCurrencyBRL } from "@/lib/reservation";
@@ -66,7 +67,7 @@ export default async function AdminFinanceiroPage() {
             <div key={reservation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
               <div>
                 <p className="font-extrabold text-slate-900">{reservation.code} · {reservation.customer.name}</p>
-                <p className="text-xs text-slate-700">{reservation.room.name} · {reservation.checkinAt.toLocaleDateString("pt-BR")} a {reservation.checkoutAt.toLocaleDateString("pt-BR")}</p>
+                <p className="text-xs text-slate-700">{reservation.room.name} · {formatBrazilDate(reservation.checkinAt)} a {formatBrazilDate(reservation.checkoutAt)}</p>
               </div>
               <div className="text-right">
                 <p className="font-bold text-amber-950">{formatCurrencyBRL(Number(reservation.amountTotal))}</p>

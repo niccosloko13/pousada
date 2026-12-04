@@ -30,6 +30,28 @@ function parseGuests(value: string, fallback: number, min = 0) {
 }
 
 export default async function CheckoutPage({ searchParams }: CheckoutPageProps) {
+  if (process.env.PUBLIC_BOOKING_ENABLED !== "true") {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <Header />
+        <main className="mx-auto max-w-3xl px-4 py-12 md:py-20">
+          <section className="rounded-3xl border border-cyan-200 bg-white p-7 shadow-lg md:p-10">
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-cyan-700">Atendimento da pousada</p>
+            <h1 className="mt-3 text-2xl font-black text-slate-950 md:text-3xl">Reservas online temporariamente indisponíveis</h1>
+            <p className="mt-4 text-sm leading-7 text-slate-700">
+              Estamos atualizando nosso calendário para garantir que nenhuma acomodação seja reservada duas vezes.
+              Consulte a recepção para confirmar datas e valores. Nenhum pagamento será solicitado por este checkout enquanto a atualização não terminar.
+            </p>
+            <Link href="/" className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-cyan-800 px-5 font-extrabold text-white hover:bg-cyan-900">
+              Voltar para a pousada
+            </Link>
+          </section>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   const pousadaData = pousada as PousadaData;
   const params = await searchParams;
   await ensureRoomsSeeded();

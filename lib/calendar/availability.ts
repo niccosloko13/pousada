@@ -1,5 +1,14 @@
 import { ReservationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  addIsoDays,
+  brazilDateKey,
+  brazilDateTime,
+  brazilDayBounds,
+  brazilMonthBounds,
+  formatBrazilDate,
+  isoMonthDayCount,
+} from "@/lib/timezone";
 
 export type CalendarDay = {
   iso: string;
@@ -9,7 +18,7 @@ export type CalendarDay = {
   isWeekend: boolean;
 };
 
-export type DayCellState = "available" | "reserved" | "blocked";
+export type DayCellState = "available" | "reserved" | "internal_reserved" | "blocked";
 
 export type DayCell = {
   state: DayCellState;
@@ -19,6 +28,7 @@ export type DayCell = {
   checkinLabel?: string;
   checkoutLabel?: string;
   blockedId?: string;
+  internalReservation?: boolean;
 };
 
 export type RoomCalendarRow = {
@@ -37,55 +47,42 @@ export type AvailabilityCalendar = {
   rows: RoomCalendarRow[];
 };
 
-function toIsoDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function dayBoundsLocal(date: Date) {
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
-  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
-  return { start, end };
-}
-
 export function parseMonthInput(raw?: string) {
-  const now = new Date();
-  if (!raw || !/^\d{4}-\d{2}$/.test(raw)) {
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  }
-  const [yearStr, monthStr] = raw.split("-");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
+  const currentMonth = brazilDateKey(new Date()).slice(0, 7);
+  const selected = raw && /^\d{4}-\d{2}$/.test(raw) ? raw : currentMonth;
+  const [year, month] = selected.split("-").map(Number);
   if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
-    return new Date(now.getFullYear(), now.getMonth(), 1);
+    return brazilDateTime(`${currentMonth}-01`, "12:00");
   }
-  return new Date(year, month - 1, 1);
+  return brazilDateTime(`${selected}-01`, "12:00");
 }
 
 export function monthParam(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${year}-${month}`;
+  return brazilDateKey(date).slice(0, 7);
 }
 
 export async function buildAvailabilityCalendar(monthDate: Date): Promise<AvailabilityCalendar> {
-  const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
-  const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 23, 59, 59, 999);
-  const daysInMonth = monthEnd.getDate();
-  const todayIso = toIsoDate(new Date());
+  const monthKey = monthParam(monthDate);
+  const { start: monthStart, end: monthEndExclusive } = brazilMonthBounds(monthKey);
+  const monthEnd = new Date(monthEndExclusive.getTime() - 1);
+  const daysInMonth = isoMonthDayCount(monthKey);
+  const firstDay = `${monthKey}-01`;
+  const todayIso = brazilDateKey(new Date());
 
   const days: CalendarDay[] = Array.from({ length: daysInMonth }, (_, idx) => {
-    const d = new Date(monthStart.getFullYear(), monthStart.getMonth(), idx + 1);
-    const weekday = d.getDay();
+    const iso = addIsoDays(firstDay, idx);
+    const weekday = new Date(`${iso}T12:00:00Z`).getUTCDay();
     return {
-      iso: toIsoDate(d),
-      label: d.toLocaleDateString("pt-BR", { weekday: "short" }),
+      iso,
+      label: formatBrazilDate(brazilDateTime(iso, "12:00"), { weekday: "short" }),
       dayNumber: idx + 1,
-      isToday: toIsoDate(d) === todayIso,
+      isToday: iso === todayIso,
       isWeekend: weekday === 0 || weekday === 6,
     };
   });
 
   const blockingStatuses: ReservationStatus[] = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"];
+  const now = new Date();
 
   const [rooms, reservations, blockedDates] = await Promise.all([
     prisma.room.findMany({
@@ -95,8 +92,13 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
     prisma.reservation.findMany({
       where: {
         status: { in: blockingStatuses },
-        checkinAt: { lt: monthEnd },
+        checkinAt: { lt: monthEndExclusive },
         checkoutAt: { gt: monthStart },
+        OR: [
+          { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+          { expiresAt: null },
+          { expiresAt: { gt: now } },
+        ],
       },
       select: {
         id: true,
@@ -109,14 +111,15 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
     }),
     prisma.blockedDate.findMany({
       where: {
-        startDate: { lte: monthEnd },
-        endDate: { gte: monthStart },
+        startDate: { lt: monthEndExclusive },
+        endDate: { gt: monthStart },
       },
       select: {
         id: true,
         roomId: true,
         startDate: true,
         endDate: true,
+        reason: true,
       },
     }),
   ]);
@@ -127,9 +130,7 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
     const cells: Record<string, DayCell> = {};
 
     days.forEach((day) => {
-      const dayDate = new Date(`${day.iso}T00:00:00`);
-      const { start, end } = dayBoundsLocal(dayDate);
-
+      const { start, end } = brazilDayBounds(day.iso);
       const reservation = roomReservations.find((r) => r.checkinAt < end && r.checkoutAt > start);
       if (reservation) {
         cells[day.iso] = {
@@ -137,15 +138,24 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
           reservationId: reservation.id,
           reservationCode: reservation.code,
           guestName: reservation.customer.name,
-          checkinLabel: reservation.checkinAt.toLocaleDateString("pt-BR"),
-          checkoutLabel: reservation.checkoutAt.toLocaleDateString("pt-BR"),
+          checkinLabel: formatBrazilDate(reservation.checkinAt, { day: "2-digit", month: "2-digit" }),
+          checkoutLabel: formatBrazilDate(reservation.checkoutAt, { day: "2-digit", month: "2-digit" }),
         };
         return;
       }
 
-      const blocked = roomBlocks.find((b) => b.startDate <= end && b.endDate >= start);
+      const blocked = roomBlocks.find((b) => b.startDate < end && b.endDate > start);
       if (blocked) {
-        cells[day.iso] = { state: "blocked", blockedId: blocked.id };
+        if (blocked.reason === "internal_reservation") {
+          cells[day.iso] = {
+            state: "internal_reserved",
+            blockedId: blocked.id,
+            internalReservation: true,
+            guestName: "Uso interno da pousada",
+          };
+        } else {
+          cells[day.iso] = { state: "blocked", blockedId: blocked.id };
+        }
         return;
       }
 
@@ -161,6 +171,6 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
     };
   });
 
-  const monthLabel = monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const monthLabel = formatBrazilDate(monthStart, { month: "long", year: "numeric" });
   return { monthStart, monthEnd, monthLabel, days, rows };
 }

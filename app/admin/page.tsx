@@ -18,20 +18,9 @@ import {
 import { ReservationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatCurrencyBRL } from "@/lib/reservation";
+import { brazilDateKey, brazilDayBounds, brazilMonthBounds, formatBrazilDate, isoMonthDayCount } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
-
-function startOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function endOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-}
 
 function overlapNightsInRange(startA: Date, endA: Date, startB: Date, endB: Date) {
   const start = Math.max(startA.getTime(), startB.getTime());
@@ -43,18 +32,16 @@ function overlapNightsInRange(startA: Date, endA: Date, startB: Date, endB: Date
 export default async function AdminDashboardPage() {
   await requireAdminSession();
   const now = new Date();
-  const dayStart = startOfDay(now);
-  const dayEnd = endOfDay(now);
-  const tomorrow = new Date(dayStart);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const todayIso = brazilDateKey(now);
+  const { start: dayStart, end: tomorrow } = brazilDayBounds(todayIso);
+  const monthKey = todayIso.slice(0, 7);
+  const { start: monthStart, end: monthEnd } = brazilMonthBounds(monthKey);
+  const daysInMonth = isoMonthDayCount(monthKey);
   const reservingStatuses: ReservationStatus[] = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN", "CHECKED_OUT"];
 
   const [reservasHoje, checkinsHoje, checkoutsHoje, pendentesPagamento, recebidoAgg, upcoming, recentes, testeCount, testReservations, aprovadasFuturas, roomsCount, monthReservations] = await Promise.all([
     prisma.reservation.count({
-      where: { createdAt: { gte: dayStart, lte: dayEnd } },
+      where: { createdAt: { gte: dayStart, lt: tomorrow } },
     }),
     prisma.reservation.count({
       where: {
@@ -163,6 +150,13 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {process.env.PUBLIC_BOOKING_ENABLED !== "true" ? (
+        <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+          <p className="text-base font-extrabold">Reservas online pausadas para conciliação</p>
+          <p className="mt-2 leading-6">O checkout público está desativado para evitar overbooking enquanto as reservas anteriores são cadastradas. O painel, o calendário, os bloqueios e as reservas internas continuam disponíveis para a administração.</p>
+          <Link href="/admin/reservas/nova" className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-amber-900 px-4 font-bold text-white">Cadastrar reserva existente</Link>
+        </section>
+      ) : null}
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white shadow-[0_24px_70px_rgba(15,23,42,0.25)]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -271,13 +265,13 @@ export default async function AdminDashboardPage() {
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
             <div className="min-w-0 flex-1">
               <h2 className="font-extrabold text-rose-950">Pagamentos aprovados que exigem conferência</h2>
-              <p className="mt-1 text-sm text-rose-900">O provedor confirmou o pagamento, mas a acomodação não pôde ser confirmada automaticamente. Verifique o hóspede e providencie realocação ou estorno.</p>
+              <p className="mt-1 text-sm text-rose-900">O pagamento foi identificado, mas a acomodação não pôde ser confirmada com segurança. Verifique a disponibilidade e providencie realocação ou estorno.</p>
               <div className="mt-3 space-y-2">
                 {paymentConflictEvents.map((event) => (
                   <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm">
                     <div>
                       <p className="font-bold text-slate-900">{event.reservation?.customer.name ?? "Reserva sem hóspede"} · {event.reservation?.room.name ?? "Acomodação não identificada"}</p>
-                      <p className="text-xs text-slate-600">{event.reservation?.code ?? event.reservationId ?? "Sem código"} · {event.createdAt.toLocaleString("pt-BR")}</p>
+                      <p className="text-xs text-slate-600">{event.reservation?.code ?? event.reservationId ?? "Sem código"} · {formatBrazilDate(event.createdAt, { dateStyle: "short", timeStyle: "short" })}</p>
                     </div>
                     {event.reservation ? (
                       <Link href={`/admin/reservas/${event.reservation.id}`} className="rounded-lg bg-rose-800 px-3 py-2 text-xs font-bold text-white">Analisar</Link>
@@ -319,7 +313,7 @@ export default async function AdminDashboardPage() {
                 <div className="text-right text-xs text-slate-600">
                   <p className="inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">{reservation.status}</p>
                   <p>
-                    {reservation.checkinAt.toLocaleDateString("pt-BR")} → {reservation.checkoutAt.toLocaleDateString("pt-BR")}
+                    {formatBrazilDate(reservation.checkinAt)} → {formatBrazilDate(reservation.checkoutAt)}
                   </p>
                 </div>
               </div>
@@ -384,7 +378,7 @@ export default async function AdminDashboardPage() {
                 <p className="text-xs text-amber-900">
                   {reservation.customer.name} · {reservation.room.name}
                 </p>
-                <p className="text-[11px] text-amber-800">{reservation.createdAt.toLocaleString("pt-BR")}</p>
+                <p className="text-[11px] text-amber-800">{formatBrazilDate(reservation.createdAt, { dateStyle: "short", timeStyle: "short" })}</p>
               </div>
             ))}
           </div>

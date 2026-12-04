@@ -48,10 +48,10 @@ export function AdminReservationActions({ reservationId, reservationStatus, paym
 
   return (
     <div className="flex flex-wrap gap-2">
-      {paymentProvider === "MANUAL_PIX" && reservationStatus === "PENDING_PAYMENT" && paymentStatus === "PENDING" ? (
+      {paymentProvider === "MANUAL_PIX" && ["PENDING_PAYMENT", "EXPIRED"].includes(reservationStatus) && paymentStatus === "PENDING" ? (
         <form action={approveManualPixAction}>
           <input type="hidden" name="reservationId" value={reservationId} />
-          <SubmitButton label="Conferi no banco: Pix recebido e confirmar" intent="primary" />
+          <SubmitButton label="Conferi no Nubank: Pix recebido" intent="primary" />
         </form>
       ) : null}
       <form action={confirmReservationAction}>

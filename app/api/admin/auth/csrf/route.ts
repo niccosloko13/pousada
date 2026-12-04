@@ -8,7 +8,7 @@ export async function GET() {
   const response = NextResponse.json({ ok: true, csrfToken: token });
   response.headers.set("Cache-Control", "no-store, max-age=0");
   response.cookies.set(ADMIN_CSRF_COOKIE, token, {
-    httpOnly: false,
+    httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
     path: "/",

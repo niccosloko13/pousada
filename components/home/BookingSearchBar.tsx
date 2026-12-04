@@ -1,8 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { brazilDateTime, formatBrazilDate, isValidIsoCalendarDate } from "@/lib/timezone";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown, MapPin, ShieldCheck, Star, Users } from "lucide-react";
 
@@ -54,9 +53,9 @@ export function BookingSearchBar({ compact = false, initialValues, autoFocusDate
 
   const dateSummary = useMemo(() => {
     if (!state.checkin || !state.checkout) return "Selecione as datas";
-    const checkinDate = new Date(`${state.checkin}T00:00:00`);
-    const checkoutDate = new Date(`${state.checkout}T00:00:00`);
-    return `${format(checkinDate, "dd MMM", { locale: ptBR })} - ${format(checkoutDate, "dd MMM", { locale: ptBR })}`;
+    const checkinDate = brazilDateTime(state.checkin, "12:00");
+    const checkoutDate = brazilDateTime(state.checkout, "12:00");
+    return `${formatBrazilDate(checkinDate, { day: "2-digit", month: "short" })} - ${formatBrazilDate(checkoutDate, { day: "2-digit", month: "short" })}`;
   }, [state.checkin, state.checkout]);
 
   function updateCount(key: "adultos" | "criancasFree" | "criancasHalf" | "quartos", delta: number) {
@@ -70,7 +69,7 @@ export function BookingSearchBar({ compact = false, initialValues, autoFocusDate
     event.preventDefault();
     const checkinOk = Boolean(state.checkin);
     const checkoutOk = Boolean(state.checkout);
-    const rangeOk = checkinOk && checkoutOk && new Date(`${state.checkout}T00:00:00`).getTime() > new Date(`${state.checkin}T00:00:00`).getTime();
+    const rangeOk = checkinOk && checkoutOk && isValidIsoCalendarDate(state.checkin) && isValidIsoCalendarDate(state.checkout) && brazilDateTime(state.checkout, "12:00").getTime() > brazilDateTime(state.checkin, "12:00").getTime();
 
     if (!checkinOk || !checkoutOk || !rangeOk) {
       formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });

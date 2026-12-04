@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAdminSessionSecretValue } from "@/lib/adminSecrets";
+import { shouldForceAdminPasswordChange } from "@/lib/adminPasswordPolicy";
 import {
   ADMIN_ACTIVITY_COOKIE,
   ADMIN_IDLE_TIMEOUT_SECONDS,
@@ -116,6 +117,7 @@ export async function getAdminSession() {
         isActive: true,
         sessionVersion: true,
         mustChangePassword: true,
+        passwordChangedAt: true,
         expiresAt: true,
       },
     });
@@ -125,7 +127,7 @@ export async function getAdminSession() {
     return {
       ...tokenSession,
       email: user.email,
-      mustChangePassword: user.mustChangePassword,
+      mustChangePassword: shouldForceAdminPasswordChange(user),
     };
   } catch {
     return null;
