@@ -36,15 +36,18 @@ async function runInventoryTransaction<T>(operation: () => Promise<T>): Promise<
 export async function checkAvailability(roomId: string, range: DateRange) {
   const blockingStatuses: ReservationStatus[] = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"];
 
+  const now = new Date();
   const conflictingReservation = await prisma.reservation.findFirst({
     where: {
       roomId,
       status: { in: blockingStatuses },
-      // Keep channel-agnostic conflict checks: site + external channels block inventory equally.
+      checkinAt: { lt: range.checkout },
+      checkoutAt: { gt: range.checkin },
+      // Confirmed/in-house stays always block; pending Pix holds block only until expiry.
       OR: [
-        {
-          AND: [{ checkinAt: { lt: range.checkout } }, { checkoutAt: { gt: range.checkin } }],
-        },
+        { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+        { expiresAt: null },
+        { expiresAt: { gt: now } },
       ],
     },
   });
@@ -79,6 +82,7 @@ export async function releaseExpiredReservations() {
     },
     data: {
       status: "EXPIRED",
+      expiresAt: null,
     },
   });
 }
@@ -153,12 +157,18 @@ export async function createPendingReservation(input: {
   return runInventoryTransaction(() => prisma.$transaction(
     async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${room.id}))`;
+    const now = new Date();
     const conflictingReservation = await tx.reservation.findFirst({
       where: {
         roomId: room.id,
         status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] },
         checkinAt: { lt: checkoutAt },
         checkoutAt: { gt: checkinAt },
+        OR: [
+          { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+          { expiresAt: null },
+          { expiresAt: { gt: now } },
+        ],
       },
       select: { id: true },
     });
@@ -267,12 +277,18 @@ export async function createExternalBookingReservation(input: {
   return runInventoryTransaction(() => prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.roomId}))`;
+      const now = new Date();
       const conflictingReservation = await tx.reservation.findFirst({
         where: {
           roomId: input.roomId,
           status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] },
           checkinAt: { lt: checkout },
           checkoutAt: { gt: checkin },
+          OR: [
+            { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+            { expiresAt: null },
+            { expiresAt: { gt: now } },
+          ],
         },
         select: { id: true },
       });
