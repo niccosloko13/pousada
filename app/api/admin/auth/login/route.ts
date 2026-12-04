@@ -6,6 +6,7 @@ import { validateAdminCsrf } from "@/lib/adminCsrf";
 import { assertAdminLoginRateLimit, clearAdminLoginAttempts } from "@/lib/adminRateLimit";
 import { getClientIp } from "@/lib/security/request";
 import { prisma } from "@/lib/prisma";
+import { canUseTemporaryAdminBootstrap, shouldForceAdminPasswordChange } from "@/lib/adminPasswordPolicy";
 
 type LoginBody = {
   email?: string;
@@ -66,7 +67,17 @@ export async function POST(request: Request) {
   }
 
   const user = await prisma.adminUser.findUnique({ where: { email } });
-  const valid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
+  let valid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
+  let bootstrapCredentialUsed = false;
+  const bootstrapHash = process.env.ADMIN_TEST_BOOTSTRAP_PASSWORD_HASH?.trim();
+  if (!valid && user && bootstrapHash && canUseTemporaryAdminBootstrap(user)) {
+    try {
+      valid = await bcrypt.compare(password, bootstrapHash);
+      bootstrapCredentialUsed = valid;
+    } catch {
+      valid = false;
+    }
+  }
 
   if (!user || !user.isActive || (user.expiresAt && user.expiresAt <= new Date()) || !valid) {
     await writeAdminAuditLog({
@@ -80,17 +91,29 @@ export async function POST(request: Request) {
     return unauthorized();
   }
 
-  const updatedUser = await prisma.adminUser.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
+  const updatedUser = bootstrapCredentialUsed
+    ? await prisma.adminUser.update({
+        where: { id: user.id },
+        data: {
+          password: await bcrypt.hash(password, 12),
+          mustChangePassword: true,
+          passwordChangedAt: null,
+          sessionVersion: { increment: 1 },
+          lastLoginAt: new Date(),
+        },
+      })
+    : await prisma.adminUser.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
 
   await clearAdminLoginAttempts(ip, email);
+  const mustChangePassword = shouldForceAdminPasswordChange(updatedUser);
   const token = await createAdminSessionToken({
     userId: updatedUser.id,
     email: updatedUser.email,
     sessionVersion: updatedUser.sessionVersion,
-    mustChangePassword: updatedUser.mustChangePassword,
+    mustChangePassword,
   });
 
   await writeAdminAuditLog({
@@ -99,10 +122,10 @@ export async function POST(request: Request) {
     resource: "auth",
     ip,
     userAgent,
-    metadata: { email: updatedUser.email, forcedPasswordChange: updatedUser.mustChangePassword },
+    metadata: { email: updatedUser.email, forcedPasswordChange: mustChangePassword, bootstrapCredentialUsed },
   });
 
-  const response = NextResponse.json({ ok: true, mustChangePassword: updatedUser.mustChangePassword });
+  const response = NextResponse.json({ ok: true, mustChangePassword });
   const cookieOptions = {
     httpOnly: true,
     sameSite: "strict" as const,
