@@ -46,6 +46,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
   const [reservationCode, setReservationCode] = useState("");
   const [pixAmount, setPixAmount] = useState(0);
   const [pixExpiresAt, setPixExpiresAt] = useState("");
+  const [pixCheckoutUrl, setPixCheckoutUrl] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!pixCode) return;
@@ -93,6 +94,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
         reservationCode?: string;
         amount?: number;
         expiresAt?: string;
+        checkoutUrl?: string;
         error?: string;
       };
 
@@ -122,6 +124,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
       setReservationCode(json.reservationCode);
       setPixAmount(json.amount ?? pricing.signalDueNow);
       setPixExpiresAt(json.expiresAt ?? "");
+      setPixCheckoutUrl(json.checkoutUrl ?? "");
       setStep("pagamento");
       setLoading(false);
     } catch {
@@ -310,6 +313,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                         <textarea readOnly rows={3} value={pixCode} className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs" />
                       </label>
                       <button type="button" className="h-12 w-full rounded-xl bg-slate-950 px-4 font-bold text-white" onClick={async()=>{await navigator.clipboard.writeText(pixCode);setCopied(true);}}>{copied?"Código copiado":"Copiar código Pix"}</button>
+                      {pixCheckoutUrl ? <Link href={pixCheckoutUrl} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Abrir novamente a página deste Pix</Link> : null}
                       <p className="text-sm text-amber-950">O envio do Pix não confirma automaticamente sua reserva. Envie o comprovante à recepção para conferência.</p>
                       {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {new Date(pixExpiresAt).toLocaleString("pt-BR")}</p> : null}
                     </div>
