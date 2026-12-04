@@ -7,7 +7,7 @@ export type ManualPixMode = "disabled" | "key" | "copy_paste";
 export type ManualPixConfig = {
   mode: ManualPixMode;
   key: string;
-  keyType: "cpf" | "cnpj" | "email" | "phone" | "random";
+  keyType: "cnpj";
   recipient: string;
   city: string;
   copyPaste: string;
@@ -17,7 +17,7 @@ export type ManualPixConfig = {
 export const EMPTY_PIX_CONFIG: ManualPixConfig = {
   mode: "disabled",
   key: "",
-  keyType: "random",
+  keyType: "cnpj",
   recipient: "",
   city: "",
   copyPaste: "",
