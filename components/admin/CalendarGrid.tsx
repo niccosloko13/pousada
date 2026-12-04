@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { brazilDateTime, formatBrazilDate } from "@/lib/timezone";
 import type { AvailabilityCalendar } from "@/lib/calendar/availability";
 
 type CalendarGridProps = {
