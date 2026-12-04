@@ -27,6 +27,7 @@ enum PaymentStatus {
 enum PaymentProvider {
   MERCADOPAGO
   PAGSEGURO
+  MANUAL_PIX
 }
 
 enum Channel {
@@ -46,6 +47,7 @@ model AdminUser {
   sessionVersion     Int      @default(1)
   passwordChangedAt  DateTime?
   lastLoginAt        DateTime?
+  expiresAt          DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
