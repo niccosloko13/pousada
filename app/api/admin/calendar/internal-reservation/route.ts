@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       // Use the same per-room lock as reservations and manual blocks.
-      await tx.$executeRaw\`SELECT pg_advisory_xact_lock(hashtext(\${body.roomId}))\`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${body.roomId}))`;
 
       const room = await tx.room.findUnique({
         where: { id: body.roomId },
