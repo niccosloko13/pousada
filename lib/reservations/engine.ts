@@ -83,7 +83,7 @@ export async function createPendingReservation(input: {
   arrivalTime?: string;
   notes?: string;
   holdMinutes?: number;
-  paymentProvider?: "MANUAL_PIX" | "MERCADOPAGO";
+  paymentProvider?: "MANUAL_PIX";
 }) {
   await releaseExpiredReservations();
 
