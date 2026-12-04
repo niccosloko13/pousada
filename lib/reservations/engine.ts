@@ -442,7 +442,8 @@ export async function confirmReservationFromPayment(reservationId: string, mpPay
       select: { id: true },
     });
 
-    const inventoryConflict = expired || Boolean(conflictingReservation) || Boolean(blocked);
+    const invalidState = !["PENDING_PAYMENT", "CONFIRMED"].includes(reservation.status);
+    const inventoryConflict = expired || invalidState || Boolean(conflictingReservation) || Boolean(blocked);
     await tx.payment.update({
       where: { id: payment.id },
       data: { status: "APPROVED", mpPaymentId },
@@ -467,7 +468,7 @@ export async function confirmReservationFromPayment(reservationId: string, mpPay
         payload: {
           mpPaymentId,
           inventoryConflict,
-          reason: expired ? "HOLD_EXPIRED" : conflictingReservation ? "ROOM_ALREADY_RESERVED" : blocked ? "ROOM_BLOCKED" : null,
+          reason: expired ? "HOLD_EXPIRED" : invalidState ? "INVALID_RESERVATION_STATE" : conflictingReservation ? "ROOM_ALREADY_RESERVED" : blocked ? "ROOM_BLOCKED" : null,
         },
         reservationId,
       },
