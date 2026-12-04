@@ -18,7 +18,7 @@ import {
 import { ReservationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatCurrencyBRL } from "@/lib/reservation";
-import { addIsoMonths, brazilDateKey, brazilDateTime, brazilMonthBounds, formatBrazilDate, isoMonthDayCount } from "@/lib/timezone";
+import { brazilDateKey, brazilDayBounds, brazilMonthBounds, formatBrazilDate, isoMonthDayCount } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +33,7 @@ export default async function AdminDashboardPage() {
   await requireAdminSession();
   const now = new Date();
   const todayIso = brazilDateKey(now);
-  const { start: dayStart, end: tomorrow } = (await import("@/lib/timezone")).brazilDayBounds(todayIso);
-  const dayEnd = new Date(tomorrow.getTime() - 1);
+  const { start: dayStart, end: tomorrow } = brazilDayBounds(todayIso);
   const monthKey = todayIso.slice(0, 7);
   const { start: monthStart, end: monthEnd } = brazilMonthBounds(monthKey);
   const daysInMonth = isoMonthDayCount(monthKey);
