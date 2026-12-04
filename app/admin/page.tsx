@@ -258,7 +258,7 @@ export default async function AdminDashboardPage() {
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
             <div className="min-w-0 flex-1">
               <h2 className="font-extrabold text-rose-950">Pagamentos aprovados que exigem conferência</h2>
-              <p className="mt-1 text-sm text-rose-900">O provedor confirmou o pagamento, mas a acomodação não pôde ser confirmada automaticamente. Verifique o hóspede e providencie realocação ou estorno.</p>
+              <p className="mt-1 text-sm text-rose-900">O pagamento foi identificado, mas a acomodação não pôde ser confirmada com segurança. Verifique a disponibilidade e providencie realocação ou estorno.</p>
               <div className="mt-3 space-y-2">
                 {paymentConflictEvents.map((event) => (
                   <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm">
