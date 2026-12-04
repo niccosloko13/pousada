@@ -3,21 +3,13 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { validateAdminCsrf } from "@/lib/adminCsrf";
 import { prisma } from "@/lib/prisma";
+import { brazilDayBounds } from "@/lib/timezone";
 
 const bodySchema = z.object({
   roomId: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-function dayBounds(dateIso: string) {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const start = new Date(year, month - 1, day, 0, 0, 0, 0);
-  const end = new Date(year, month - 1, day + 1, 0, 0, 0, 0);
-  if (start.getFullYear() !== year || start.getMonth() !== month - 1 || start.getDate() !== day) {
-    throw new Error("INVALID_DATE");
-  }
-  return { start, end };
-}
 
 export async function POST(request: Request) {
   try {
@@ -27,7 +19,13 @@ export async function POST(request: Request) {
     }
 
     const body = bodySchema.parse(await request.json());
-    const { start, end } = dayBounds(body.date);
+    let bounds: { start: Date; end: Date };
+    try {
+      bounds = brazilDayBounds(body.date);
+    } catch {
+      return NextResponse.json({ ok: false, error: "INVALID_DATE" }, { status: 400 });
+    }
+    const { start, end } = bounds;
     const result = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${body.roomId}))`;
       const room = await tx.room.findUnique({ where: { id: body.roomId }, select: { id: true } });
