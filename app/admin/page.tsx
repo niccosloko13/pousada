@@ -150,6 +150,13 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {process.env.PUBLIC_BOOKING_ENABLED !== "true" ? (
+        <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+          <p className="text-base font-extrabold">Reservas online pausadas para conciliação</p>
+          <p className="mt-2 leading-6">O checkout público está desativado para evitar overbooking enquanto as reservas anteriores são cadastradas. O painel, o calendário, os bloqueios e as reservas internas continuam disponíveis para a administração.</p>
+          <Link href="/admin/reservas/nova" className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-amber-900 px-4 font-bold text-white">Cadastrar reserva existente</Link>
+        </section>
+      ) : null}
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white shadow-[0_24px_70px_rgba(15,23,42,0.25)]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
