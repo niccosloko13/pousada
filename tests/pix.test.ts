@@ -74,3 +74,30 @@ testCase("não reutiliza QR Pix dinâmico como se fosse chave estática", () => 
   const dynamicPayload = `${base}6304${pixCrc16(`${base}6304`)}`;
   assert.throws(() => customizeStaticPixCopyPaste(dynamicPayload, 10, "PPTEST"), /PIX_COPY_PASTE_MUST_BE_STATIC/);
 });
+
+
+testCase("rejeita chave Pix malformada", () => {
+  assert.throws(
+    () => buildPixPayloadFromKey({
+      key: "chave inválida com espaços",
+      recipientName: "Pousada",
+      city: "Pedrinhas",
+      amount: 10,
+      txid: "PPTEST",
+    }),
+    /PIX_INVALID_KEY/,
+  );
+});
+
+testCase("rejeita valor Pix zero", () => {
+  assert.throws(
+    () => buildPixPayloadFromKey({
+      key: "financeiro@example.com",
+      recipientName: "Pousada",
+      city: "Pedrinhas",
+      amount: 0,
+      txid: "PPTEST",
+    }),
+    /PIX_INVALID_AMOUNT/,
+  );
+});
