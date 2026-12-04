@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { validateHouseRules } from "@/lib/reservations/businessRules";
 import { computeStayPricing } from "@/lib/reservations/pricing";
+import { brazilDateTime } from "@/lib/timezone";
 
 type DateRange = {
   checkin: Date;
@@ -91,8 +92,8 @@ export async function createPendingReservation(input: {
   if (!room) throw new Error("ROOM_NOT_FOUND");
   if (!room.isActive) throw new Error("ROOM_INACTIVE");
 
-  const checkinAt = new Date(`${input.checkin}T13:00:00`);
-  const checkoutAt = new Date(`${input.checkout}T15:00:00`);
+  const checkinAt = brazilDateTime(input.checkin, "13:00");
+  const checkoutAt = brazilDateTime(input.checkout, "15:00");
   if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt) {
     throw new Error("INVALID_DATE_RANGE");
   }
