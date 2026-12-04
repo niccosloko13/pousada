@@ -372,7 +372,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                   </div>
 
                   <p className="mt-3 text-xs text-slate-600">
-                    "A confirmação depende da conferência da recepção. O saldo de 50% é pago no check-in."
+                    A confirmação depende da conferência da recepção. O saldo de 50% é pago no check-in.
                   </p>
                 </div>
               </div>
