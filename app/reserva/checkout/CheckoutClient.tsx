@@ -309,7 +309,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                     <div className="mt-5 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
                       <p className="font-black text-emerald-950">Pré-reserva {reservationCode} — aguardando pagamento</p>
                       <p className="text-2xl font-black text-emerald-900">{formatCurrencyBRL(pixAmount)}</p>
-                      {qrImage ? <img src={qrImage} alt="QR Code Pix da pousada" width={320} height={320} className="mx-auto max-w-full rounded-xl border border-emerald-100 bg-white p-2" /> : <p>Gerando QR Code...</p>}
+                      {qrImage ? <Image src={qrImage} alt="QR Code Pix da pousada" width={320} height={320} unoptimized className="mx-auto max-w-full rounded-xl border border-emerald-100 bg-white p-2" /> : <p>Gerando QR Code...</p>}
                       <label className="block text-left text-xs font-bold text-slate-800">Pix Copia e Cola
                         <textarea readOnly rows={3} value={pixCode} className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs" />
                       </label>
