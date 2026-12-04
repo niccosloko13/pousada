@@ -98,8 +98,9 @@ async function processPaymentNotification(paymentId: string) {
     return { ok: true as const, ignored: true as const };
   }
 
+  let confirmation: { confirmed: boolean; inventoryConflict: boolean } | null = null;
   if (mpPayment.status === "approved") {
-    await confirmReservationFromPayment(reservation.id, String(mpPayment.id));
+    confirmation = await confirmReservationFromPayment(reservation.id, String(mpPayment.id));
   } else if (mpPayment.status === "rejected" || mpPayment.status === "cancelled") {
     await prisma.payment.update({
       where: { id: payment.id },
@@ -125,7 +126,10 @@ async function processPaymentNotification(paymentId: string) {
     },
   });
 
-  return { ok: true as const };
+  return {
+    ok: true as const,
+    ...(confirmation?.inventoryConflict ? { actionRequired: "PAYMENT_APPROVED_BUT_ROOM_NOT_CONFIRMED" as const } : {}),
+  };
 }
 
 export async function GET(request: Request) {
