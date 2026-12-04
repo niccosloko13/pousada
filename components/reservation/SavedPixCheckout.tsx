@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import Image from "next/image";
 
 export function SavedPixCheckout({ payload, amount }: { payload: string; amount: number }) {
   const [qrImage, setQrImage] = useState("");
@@ -46,7 +47,7 @@ export function SavedPixCheckout({ payload, amount }: { payload: string; amount:
     <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_1fr]">
       <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-4">
         {qrImage ? (
-          <img src={qrImage} alt="QR Code Pix da reserva" width={360} height={360} className="h-auto w-full max-w-[340px] rounded-xl border border-slate-100 bg-white p-2" />
+          <Image src={qrImage} alt="QR Code Pix da reserva" width={360} height={360} unoptimized className="h-auto w-full max-w-[340px] rounded-xl border border-slate-100 bg-white p-2" />
         ) : (
           <div className="flex aspect-square w-full max-w-[340px] items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500">
             {error ? "QR Code indisponível" : "Gerando QR Code..."}
