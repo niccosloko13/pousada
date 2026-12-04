@@ -265,9 +265,9 @@ export function SavedPixCheckout({
         </div>
 
         <div className="rounded-2xl border border-cyan-100 bg-cyan-50 p-4">
-          <p className="text-sm font-extrabold text-cyan-950">Acompanhe sem atualizar a página</p>
+          <p className="text-sm font-extrabold text-cyan-950">Conferência do pagamento</p>
           <p className="mt-1 text-xs leading-5 text-cyan-900">
-            O status é consultado automaticamente. A confirmação será exibida assim que o recebimento for validado pela pousada.
+            Após o Pix, a equipe confere o recebimento no Nubank em até 24 horas. Assim que o crédito for validado, sua reserva será confirmada e esta página será atualizada automaticamente. Faça o pagamento dentro do prazo da pré-reserva indicado acima.
           </p>
         </div>
         <p className="text-xs leading-5 text-slate-500">
