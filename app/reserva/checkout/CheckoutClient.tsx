@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { formatBrazilDate } from "@/lib/timezone";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -315,7 +316,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
                       <button type="button" className="h-12 w-full rounded-xl bg-slate-950 px-4 font-bold text-white" onClick={async()=>{await navigator.clipboard.writeText(pixCode);setCopied(true);}}>{copied?"Código copiado":"Copiar código Pix"}</button>
                       {pixCheckoutUrl ? <Link href={pixCheckoutUrl} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Abrir novamente a página deste Pix</Link> : null}
                       <p className="text-sm text-amber-950">O envio do Pix não confirma automaticamente sua reserva. Envie o comprovante à recepção para conferência.</p>
-                      {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {new Date(pixExpiresAt).toLocaleString("pt-BR")}</p> : null}
+                      {pixExpiresAt ? <p className="text-xs text-slate-600">Pré-reserva sujeita à expiração em {formatBrazilDate(new Date(pixExpiresAt), { dateStyle: "short", timeStyle: "short" })}</p> : null}
                     </div>
                   ) : null}
 
