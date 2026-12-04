@@ -1,9 +1,13 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
+
 import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { writeAdminAuditLog } from "@/lib/adminAudit";
 import { prisma } from "@/lib/prisma";
+import { approveManualPayment, confirmReservationFromAdmin } from "@/lib/reservations/engine";
+import { lockRoomInventory } from "@/lib/reservations/inventory";
 
 async function getLatestPayment(reservationId: string) {
   return prisma.payment.findFirst({
@@ -23,10 +27,7 @@ export async function confirmReservationAction(formData: FormData) {
     throw new Error("PAYMENT_NOT_APPROVED");
   }
 
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CONFIRMED", expiresAt: null },
-  });
+  await confirmReservationFromAdmin(reservation.id);
   await writeAdminAuditLog({
     adminUserId: session.userId,
     action: "admin.reservation.confirmed",
@@ -45,24 +46,25 @@ export async function cancelReservationAction(formData: FormData) {
   const reservation = await prisma.reservation.findUnique({ where: { id: reservationId } });
   if (!reservation) throw new Error("NOT_FOUND");
 
-  const payment = await getLatestPayment(reservation.id);
-  if (payment?.status === "APPROVED") {
-    throw new Error("CANCEL_NOT_ALLOWED_WITH_APPROVED_PAYMENT");
-  }
-
   await prisma.$transaction(async (tx) => {
+    await lockRoomInventory(tx, reservation.roomId);
+    const current = await tx.reservation.findUnique({ where: { id: reservation.id }, select: { status: true } });
+    if (!current || current.status === "CANCELLED" || current.status === "CHECKED_OUT") throw new Error("INVALID_STATUS");
+    const approvedPayment = await tx.payment.findFirst({
+      where: { reservationId: reservation.id, status: "APPROVED" },
+      select: { id: true },
+    });
+    if (approvedPayment) throw new Error("CANCEL_NOT_ALLOWED_WITH_APPROVED_PAYMENT");
+
     await tx.reservation.update({
       where: { id: reservation.id },
       data: { status: "CANCELLED", expiresAt: null },
     });
-
-    if (payment && payment.status !== "APPROVED") {
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: "REJECTED" },
-      });
-    }
-  });
+    await tx.payment.updateMany({
+      where: { reservationId: reservation.id, status: { not: "APPROVED" } },
+      data: { status: "REJECTED" },
+    });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   await writeAdminAuditLog({
     adminUserId: session.userId,
     action: "admin.reservation.cancelled",
@@ -83,10 +85,12 @@ export async function checkInReservationAction(formData: FormData) {
   if (!reservation) throw new Error("NOT_FOUND");
   if (reservation.status !== "CONFIRMED") throw new Error("INVALID_STATUS");
 
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CHECKED_IN" },
-  });
+  await prisma.$transaction(async (tx) => {
+    await lockRoomInventory(tx, reservation.roomId);
+    const current = await tx.reservation.findUnique({ where: { id: reservation.id }, select: { status: true } });
+    if (!current || current.status !== "CONFIRMED") throw new Error("INVALID_STATUS");
+    await tx.reservation.update({ where: { id: reservation.id }, data: { status: "CHECKED_IN" } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   await writeAdminAuditLog({
     adminUserId: session.userId,
     action: "admin.reservation.checkin",
@@ -106,10 +110,12 @@ export async function checkOutReservationAction(formData: FormData) {
   if (!reservation) throw new Error("NOT_FOUND");
   if (reservation.status !== "CHECKED_IN") throw new Error("INVALID_STATUS");
 
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CHECKED_OUT" },
-  });
+  await prisma.$transaction(async (tx) => {
+    await lockRoomInventory(tx, reservation.roomId);
+    const current = await tx.reservation.findUnique({ where: { id: reservation.id }, select: { status: true } });
+    if (!current || current.status !== "CHECKED_IN") throw new Error("INVALID_STATUS");
+    await tx.reservation.update({ where: { id: reservation.id }, data: { status: "CHECKED_OUT" } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   await writeAdminAuditLog({
     adminUserId: session.userId,
     action: "admin.reservation.checkout",
@@ -120,4 +126,30 @@ export async function checkOutReservationAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/reservas");
   revalidatePath(`/admin/reservas/${reservation.id}`);
+}
+
+
+export async function approveManualPaymentAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const paymentId = String(formData.get("paymentId") ?? "");
+  if (!paymentId) throw new Error("PAYMENT_ID_REQUIRED");
+
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, reservationId: true },
+  });
+  if (!payment) throw new Error("PAYMENT_NOT_FOUND");
+
+  const result = await approveManualPayment(paymentId);
+  await writeAdminAuditLog({
+    adminUserId: session.userId,
+    action: result.inventoryConflict ? "admin.manual_payment.approved_inventory_conflict" : "admin.manual_payment.approved",
+    resource: "payment",
+    metadata: { paymentId, reservationConfirmed: result.reservationConfirmed, inventoryConflict: result.inventoryConflict },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/financeiro");
+  revalidatePath(`/admin/reservas/${payment.reservationId}`);
 }

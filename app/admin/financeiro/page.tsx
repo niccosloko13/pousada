@@ -58,8 +58,8 @@ export default async function AdminFinanceiroPage() {
                   {payment.reservation.customer.name} · {payment.reservation.room.name}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Origem: <span className="font-semibold">{payment.reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE"}</span> · Provider:{" "}
-                  <span className="font-semibold">{payment.provider}</span>
+                  Origem: <span className="font-semibold">{payment.reservation.channel === "BOOKING_COM" ? "BOOKING" : payment.reservation.externalSource === "admin_manual" ? "RECEPÇÃO" : "SITE"}</span> · Pagamento:{" "}
+                  <span className="font-semibold">{payment.provider === "MANUAL_PIX" ? "Pix" : payment.provider === "MANUAL_CASH" ? "Dinheiro" : payment.provider === "MANUAL_TRANSFER" ? "Transferência" : payment.provider === "MANUAL_CARD" ? "Cartão" : payment.provider === "MANUAL_OTHER" ? "Outro" : payment.provider}</span>
                 </p>
               </div>
               <div className="text-right text-xs">

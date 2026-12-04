@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, Info, Loader2, ShieldCheck } from "lucide-react";
+import { AdminPixSettings } from "@/components/admin/AdminPixSettings";
 
 type GatewayConfig = {
   gateway: "mercadopago" | "pagseguro";
@@ -205,6 +206,7 @@ export default function AdminConfiguracoesPage() {
           </>
         )}
       </section>
+      <AdminPixSettings />
     </div>
   );
 }

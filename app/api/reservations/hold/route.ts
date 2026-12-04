@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createMercadoPagoPreference } from "@/lib/mercadopago/preference";
 import { prisma } from "@/lib/prisma";
+import { getActivePixConfig } from "@/lib/adminPixConfig";
+import { buildReservationPixPayload } from "@/lib/pix";
 import { ensureRoomsSeeded } from "@/lib/reservations/ensureRoomsSeeded";
 import { createFreeTestReservation, createPendingReservation } from "@/lib/reservations/engine";
 import { logSecurityEvent } from "@/lib/security/logger";
@@ -89,6 +91,7 @@ export async function POST(request: Request) {
       });
     }
 
+    const activePixConfig = await getActivePixConfig();
     const { reservation, payment, room } = await createPendingReservation({
       roomSlug: data.roomSlug,
       checkin: data.checkin,
@@ -100,6 +103,22 @@ export async function POST(request: Request) {
       arrivalTime: data.arrivalTime,
       notes: data.notes,
     });
+
+    if (activePixConfig) {
+      const pixPayload = buildReservationPixPayload(activePixConfig, Number(payment.amount), reservation.code);
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { provider: "MANUAL_PIX", pixPayload, status: "PENDING" },
+      });
+      const checkoutUrl = `/reserva/pix?code=${encodeURIComponent(reservation.code)}&t=${encodeURIComponent(reservation.publicAccessToken ?? "")}`;
+      return NextResponse.json({
+        ok: true,
+        mode: "manual_pix",
+        reservationCode: reservation.code,
+        reservationId: reservation.id,
+        checkoutUrl,
+      });
+    }
 
     const preference = await createMercadoPagoPreference({
       title: `Reserva ${reservation.code} - ${room.name}`,
@@ -122,6 +141,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
+      mode: "mercadopago",
       reservationCode: reservation.code,
       reservationId: reservation.id,
       checkoutUrl,
@@ -142,6 +162,9 @@ export async function POST(request: Request) {
     }
     if (message === "INVALID_DATE_RANGE") {
       return NextResponse.json({ ok: false, error: "INVALID_DATE_RANGE" }, { status: 400 });
+    }
+    if (message === "PRICE_NOT_CONFIGURED") {
+      return NextResponse.json({ ok: false, error: "PRICE_NOT_CONFIGURED" }, { status: 400 });
     }
     if (message === "ROOM_CAPACITY_EXCEEDED") {
       return NextResponse.json({ ok: false, error: "ROOM_CAPACITY_EXCEEDED" }, { status: 400 });

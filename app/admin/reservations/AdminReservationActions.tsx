@@ -3,12 +3,16 @@ import {
   checkInReservationAction,
   checkOutReservationAction,
   confirmReservationAction,
+  approveManualPaymentAction,
 } from "@/app/admin/reservations/actions";
 
 type Props = {
   reservationId: string;
   reservationStatus: string;
   paymentStatus: string | null;
+  paymentId?: string | null;
+  paymentProvider?: string | null;
+  hasApprovedPayment?: boolean;
 };
 
 function SubmitButton({
@@ -38,14 +42,21 @@ function SubmitButton({
   );
 }
 
-export function AdminReservationActions({ reservationId, reservationStatus, paymentStatus }: Props) {
+export function AdminReservationActions({ reservationId, reservationStatus, paymentStatus, paymentId, paymentProvider, hasApprovedPayment }: Props) {
   const canConfirm = reservationStatus === "PENDING_PAYMENT" && paymentStatus === "APPROVED";
-  const canCancel = reservationStatus !== "CANCELLED" && reservationStatus !== "CHECKED_OUT";
+  const canCancel = reservationStatus !== "CANCELLED" && reservationStatus !== "CHECKED_OUT" && !hasApprovedPayment;
   const canCheckIn = reservationStatus === "CONFIRMED";
   const canCheckOut = reservationStatus === "CHECKED_IN";
 
   return (
     <div className="flex flex-wrap gap-2">
+      {paymentProvider?.startsWith("MANUAL_") && paymentStatus === "PENDING" && paymentId ? (
+        <form action={approveManualPaymentAction}>
+          <input type="hidden" name="paymentId" value={paymentId} />
+          <SubmitButton label={paymentProvider === "MANUAL_PIX" ? "Confirmar Pix recebido" : paymentProvider === "MANUAL_CASH" ? "Registrar dinheiro recebido" : paymentProvider === "MANUAL_TRANSFER" ? "Confirmar transferência" : paymentProvider === "MANUAL_CARD" ? "Confirmar cartão recebido" : "Confirmar recebimento"} intent="primary" />
+        </form>
+      ) : null}
+
       <form action={confirmReservationAction}>
         <input type="hidden" name="reservationId" value={reservationId} />
         <SubmitButton label="Confirmar" intent="primary" disabled={!canConfirm} />

@@ -27,6 +27,11 @@ enum PaymentStatus {
 enum PaymentProvider {
   MERCADOPAGO
   PAGSEGURO
+  MANUAL_PIX
+  MANUAL_CASH
+  MANUAL_TRANSFER
+  MANUAL_CARD
+  MANUAL_OTHER
 }
 
 enum Channel {
@@ -201,7 +206,7 @@ model Payment {
 
   mpPreferenceId String?
   mpPaymentId    String?
-
+  pixPayload     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

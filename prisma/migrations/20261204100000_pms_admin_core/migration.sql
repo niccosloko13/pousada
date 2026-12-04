@@ -1,0 +1,18 @@
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TYPE "PaymentProvider" ADD VALUE IF NOT EXISTS 'MANUAL_PIX';
+ALTER TYPE "PaymentProvider" ADD VALUE IF NOT EXISTS 'MANUAL_CASH';
+ALTER TYPE "PaymentProvider" ADD VALUE IF NOT EXISTS 'MANUAL_TRANSFER';
+ALTER TYPE "PaymentProvider" ADD VALUE IF NOT EXISTS 'MANUAL_CARD';
+ALTER TYPE "PaymentProvider" ADD VALUE IF NOT EXISTS 'MANUAL_OTHER';
+
+ALTER TABLE "Payment"
+ADD COLUMN IF NOT EXISTS "pixPayload" TEXT;
+
+ALTER TABLE "Reservation"
+ADD CONSTRAINT "Reservation_no_overlapping_active_room_stays"
+EXCLUDE USING gist (
+  "roomId" WITH =,
+  tsrange("checkinAt", "checkoutAt", '[)') WITH &&
+)
+WHERE ("status" IN ('PENDING_PAYMENT', 'CONFIRMED', 'CHECKED_IN'));

@@ -20,7 +20,7 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
     include: {
       customer: true,
       room: true,
-      payments: { orderBy: { createdAt: "desc" } },
+      payments: { orderBy: { createdAt: "desc" }, include: { events: { orderBy: { createdAt: "desc" }, take: 5 } } },
       guests: true,
     },
   });
@@ -31,7 +31,7 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
   const breakdown = reservation.breakdown as Record<string, unknown> | null;
   const isTestReservation =
     reservation.notes?.includes("[TESTE_GRATIS]") || breakdown?.testReservation === true || breakdown?.voucherCode === "GRATIS";
-  const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE";
+  const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : reservation.externalSource === "admin_manual" ? "RECEPÇÃO" : "SITE";
 
   return (
     <div className="space-y-4">
@@ -71,7 +71,7 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
         </div>
 
         <div className="mt-5">
-          <AdminReservationActions reservationId={reservation.id} reservationStatus={reservation.status} paymentStatus={latestPayment?.status ?? null} />
+          <AdminReservationActions reservationId={reservation.id} reservationStatus={reservation.status} paymentStatus={latestPayment?.status ?? null} paymentId={latestPayment?.id ?? null} paymentProvider={latestPayment?.provider ?? null} hasApprovedPayment={reservation.payments.some((payment) => payment.status === "APPROVED")} />
           <p className="mt-2 text-xs text-slate-600">
             “Confirmar” só habilita quando o pagamento estiver aprovado, mantendo coerência entre financeiro e ocupação.
           </p>
@@ -134,6 +134,13 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
         </section>
       </div>
 
+      {latestPayment?.events.some((event) => event.type.includes("inventory_conflict")) ? (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950">
+          <p className="font-extrabold">Atenção — pagamento aprovado com conflito de inventário</p>
+          <p className="mt-1">O valor foi marcado como recebido, mas a acomodação não foi confirmada para evitar overbooking. A recepção precisa tratar realocação ou reembolso.</p>
+        </div>
+      ) : null}
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Pagamentos</h2>
         <div className="mt-3 space-y-2 text-sm">
@@ -142,7 +149,7 @@ export default async function AdminReservaDetalhePage({ params }: Props) {
               <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
                 <div>
                   <p className="font-semibold text-slate-900">
-                    {payment.provider} · {isTestReservation ? "WAIVED_TEST" : payment.status}
+                    {payment.provider === "MANUAL_PIX" ? "Pix" : payment.provider === "MANUAL_CASH" ? "Dinheiro" : payment.provider === "MANUAL_TRANSFER" ? "Transferência" : payment.provider === "MANUAL_CARD" ? "Cartão" : payment.provider === "MANUAL_OTHER" ? "Outro" : payment.provider} · {isTestReservation ? "WAIVED_TEST" : payment.status}
                   </p>
                   <p className="text-xs text-slate-600">
                     Pref: <span className="font-mono">{payment.mpPreferenceId ?? "—"}</span> · Pay:{" "}

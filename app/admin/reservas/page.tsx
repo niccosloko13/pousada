@@ -48,7 +48,10 @@ export default async function AdminReservasPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-slate-900">Reservas</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-2xl font-bold text-slate-900">Reservas</h1><p className="mt-1 text-sm text-slate-500">Reservas do site, recepção e canais externos</p></div>
+        <Link href="/admin/reservas/nova" className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-extrabold text-white hover:bg-slate-800">+ Nova reserva</Link>
+      </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
         {chips.map((chip) => {
@@ -73,7 +76,7 @@ export default async function AdminReservasPage({ searchParams }: PageProps) {
           const breakdown = reservation.breakdown as Record<string, unknown> | null;
           const isTestReservation =
             reservation.notes?.includes("[TESTE_GRATIS]") || breakdown?.testReservation === true || breakdown?.voucherCode === "GRATIS";
-          const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE";
+          const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : reservation.externalSource === "admin_manual" ? "RECEPÇÃO" : "SITE";
           return (
             <article key={reservation.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
