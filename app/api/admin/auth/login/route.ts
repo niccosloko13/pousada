@@ -35,7 +35,8 @@ export async function POST(request: Request) {
   }
 
   const identifier = String(body.username ?? body.email ?? "").trim().toLowerCase();
-  const email = identifier === "admin" ? "admin@pousada.local" : identifier;
+  const email = identifier === "admin" ? "admin@pousada.local" :
+    identifier === "admin-teste" ? "teste24h@pousada.local" : identifier;
   const password = String(body.password ?? "");
 
   if (!identifier || identifier.length > 254 || !password || password.length > 128) {
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
   const user = await prisma.adminUser.findUnique({ where: { email } });
   const valid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
 
-  if (!user || !user.isActive || !valid) {
+  if (!user || !user.isActive || (user.expiresAt && user.expiresAt <= new Date()) || !valid) {
     await writeAdminAuditLog({
       adminUserId: user?.id ?? null,
       action: "admin.login.failed",

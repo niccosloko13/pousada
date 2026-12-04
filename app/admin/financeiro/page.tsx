@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import Link from "next/link";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { formatCurrencyBRL } from "@/lib/reservation";
 
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminFinanceiroPage() {
   await requireAdminSession();
-  const [approved, pendingReservation, recentPayments] = await Promise.all([
+  const [approved, pendingReservation, recentPayments, unverifiedManual] = await Promise.all([
     prisma.payment.aggregate({
       where: { status: "APPROVED" },
       _sum: { amount: true },
@@ -25,6 +26,16 @@ export default async function AdminFinanceiroPage() {
           include: { room: true, customer: true },
         },
       },
+    }),
+    prisma.reservation.findMany({
+      where:{
+        breakdown:{path:["paymentReviewRequired"],equals:true},
+        status:{in:["CONFIRMED","CHECKED_IN","CHECKED_OUT"]},
+        payments:{none:{status:"APPROVED"}},
+      },
+      orderBy:{createdAt:"desc"},
+      take:30,
+      include:{room:true,customer:true},
     }),
   ]);
 
@@ -46,6 +57,25 @@ export default async function AdminFinanceiroPage() {
           <p className="mt-2 text-xs text-slate-600">{pendingReservation._count} reservas pendentes</p>
         </article>
       </div>
+
+      <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900">Reservas manuais sem recebimento comprovado</h2>
+        <p className="mt-1 text-sm text-slate-600">Essas reservas bloqueiam a acomodação, mas não constam como pagamento recebido. Confira Pix, dinheiro, transferência ou recebimento pelo canal original.</p>
+        <div className="mt-3 space-y-2 text-sm">
+          {unverifiedManual.length ? unverifiedManual.map(reservation=>(
+            <div key={reservation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
+              <div>
+                <p className="font-extrabold text-slate-900">{reservation.code} · {reservation.customer.name}</p>
+                <p className="text-xs text-slate-700">{reservation.room.name} · {reservation.checkinAt.toLocaleDateString("pt-BR")} a {reservation.checkoutAt.toLocaleDateString("pt-BR")}</p>
+              </div>
+              <div className="text-right">
+                <p className="font-bold text-amber-950">{formatCurrencyBRL(Number(reservation.amountTotal))}</p>
+                <Link href={`/admin/reservas/${reservation.id}`} className="text-xs font-bold text-cyan-800 underline">Conferir reserva</Link>
+              </div>
+            </div>
+          )):<p className="text-sm text-slate-600">Nenhuma reserva manual aguardando conferência.</p>}
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Últimos pagamentos</h2>

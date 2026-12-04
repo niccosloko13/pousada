@@ -48,7 +48,10 @@ export default async function AdminReservasPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-slate-900">Reservas</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">Reservas</h1>
+        <div className="flex flex-wrap gap-2"><Link href="/admin/reconciliacao" className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-800">Conciliar reservas externas</Link><Link href="/admin/reservas/nova" className="rounded-xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white hover:bg-slate-800">+ Nova reserva manual</Link></div>
+      </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
         {chips.map((chip) => {

@@ -116,10 +116,11 @@ export async function getAdminSession() {
         isActive: true,
         sessionVersion: true,
         mustChangePassword: true,
+        expiresAt: true,
       },
     });
 
-    if (!user || !user.isActive || user.sessionVersion !== tokenSession.sessionVersion) return null;
+    if (!user || !user.isActive || (user.expiresAt && user.expiresAt <= new Date()) || user.sessionVersion !== tokenSession.sessionVersion) return null;
 
     return {
       ...tokenSession,

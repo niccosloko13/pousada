@@ -12,112 +12,155 @@ async function getLatestPayment(reservationId: string) {
   });
 }
 
-export async function confirmReservationAction(formData: FormData) {
-  const session = await requireAdminSession();
-  const reservationId = String(formData.get("reservationId") ?? "");
-  const reservation = await prisma.reservation.findUnique({ where: { id: reservationId } });
-  if (!reservation) throw new Error("NOT_FOUND");
+async function updateReservationSafely(
+  reservationId: string,
+  nextStatus: "CONFIRMED" | "CANCELLED" | "CHECKED_IN" | "CHECKED_OUT",
+) {
+  return prisma.$transaction(async (tx) => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new Error("NOT_FOUND");
 
-  const payment = await getLatestPayment(reservation.id);
-  if (!payment || payment.status !== "APPROVED") {
-    throw new Error("PAYMENT_NOT_APPROVED");
-  }
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reservation.roomId}))`;
 
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CONFIRMED", expiresAt: null },
-  });
+    if (nextStatus === "CONFIRMED") {
+      if (reservation.status !== "PENDING_PAYMENT") throw new Error("INVALID_STATUS");
+      if (reservation.expiresAt && reservation.expiresAt <= new Date()) throw new Error("HOLD_EXPIRED");
+
+      const payment = await tx.payment.findFirst({
+        where: { reservationId, status: "APPROVED" },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!payment) throw new Error("PAYMENT_NOT_APPROVED");
+
+      const conflict = await tx.reservation.findFirst({
+        where: {
+          roomId: reservation.roomId,
+          id: { not: reservationId },
+          status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] },
+          checkinAt: { lt: reservation.checkoutAt },
+          checkoutAt: { gt: reservation.checkinAt },
+          OR: [
+            { expiresAt: null },
+            { expiresAt: { gt: new Date() } },
+            { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+          ],
+        },
+        select: { id: true },
+      });
+      const blocked = await tx.blockedDate.findFirst({
+        where: {
+          roomId: reservation.roomId,
+          startDate: { lt: reservation.checkoutAt },
+          endDate: { gt: reservation.checkinAt },
+        },
+        select: { id: true },
+      });
+      if (conflict || blocked) throw new Error("ROOM_NOT_AVAILABLE");
+    }
+
+    if (nextStatus === "CHECKED_IN" && reservation.status !== "CONFIRMED") throw new Error("INVALID_STATUS");
+    if (nextStatus === "CHECKED_OUT" && reservation.status !== "CHECKED_IN") throw new Error("INVALID_STATUS");
+    if (nextStatus === "CANCELLED" && ["CANCELLED", "CHECKED_OUT"].includes(reservation.status)) {
+      throw new Error("INVALID_STATUS");
+    }
+
+    return tx.reservation.update({
+      where: { id: reservationId },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === "CONFIRMED" || nextStatus === "CANCELLED" ? { expiresAt: null } : {}),
+      },
+    });
+  }, { isolationLevel: "Serializable", maxWait: 5000, timeout: 15000 });
+}
+
+async function recordAction(sessionUserId: string, reservationId: string, action: string) {
   await writeAdminAuditLog({
-    adminUserId: session.userId,
-    action: "admin.reservation.confirmed",
+    adminUserId: sessionUserId,
+    action,
     resource: "reservation",
     metadata: { reservationId },
   });
-
   revalidatePath("/admin");
   revalidatePath("/admin/reservas");
-  revalidatePath(`/admin/reservas/${reservation.id}`);
+  revalidatePath(`/admin/reservas/${reservationId}`);
+  revalidatePath("/admin/financeiro");
+}
+
+export async function confirmReservationAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const reservationId = String(formData.get("reservationId") ?? "");
+  await updateReservationSafely(reservationId, "CONFIRMED");
+  await recordAction(session.userId, reservationId, "admin.reservation.confirmed");
 }
 
 export async function cancelReservationAction(formData: FormData) {
   const session = await requireAdminSession();
   const reservationId = String(formData.get("reservationId") ?? "");
-  const reservation = await prisma.reservation.findUnique({ where: { id: reservationId } });
-  if (!reservation) throw new Error("NOT_FOUND");
-
-  const payment = await getLatestPayment(reservation.id);
-  if (payment?.status === "APPROVED") {
-    throw new Error("CANCEL_NOT_ALLOWED_WITH_APPROVED_PAYMENT");
+  const payment = await getLatestPayment(reservationId);
+  if (payment?.status === "APPROVED") throw new Error("CANCEL_NOT_ALLOWED_WITH_APPROVED_PAYMENT");
+  await updateReservationSafely(reservationId, "CANCELLED");
+  if (payment) {
+    await prisma.payment.update({ where: { id: payment.id }, data: { status: "REJECTED" } });
   }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.reservation.update({
-      where: { id: reservation.id },
-      data: { status: "CANCELLED", expiresAt: null },
-    });
-
-    if (payment && payment.status !== "APPROVED") {
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: "REJECTED" },
-      });
-    }
-  });
-  await writeAdminAuditLog({
-    adminUserId: session.userId,
-    action: "admin.reservation.cancelled",
-    resource: "reservation",
-    metadata: { reservationId },
-  });
-
-  revalidatePath("/admin");
-  revalidatePath("/admin/reservas");
-  revalidatePath(`/admin/reservas/${reservation.id}`);
-  revalidatePath("/admin/financeiro");
+  await recordAction(session.userId, reservationId, "admin.reservation.cancelled");
 }
 
 export async function checkInReservationAction(formData: FormData) {
   const session = await requireAdminSession();
   const reservationId = String(formData.get("reservationId") ?? "");
-  const reservation = await prisma.reservation.findUnique({ where: { id: reservationId } });
-  if (!reservation) throw new Error("NOT_FOUND");
-  if (reservation.status !== "CONFIRMED") throw new Error("INVALID_STATUS");
-
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CHECKED_IN" },
-  });
-  await writeAdminAuditLog({
-    adminUserId: session.userId,
-    action: "admin.reservation.checkin",
-    resource: "reservation",
-    metadata: { reservationId },
-  });
-
-  revalidatePath("/admin");
-  revalidatePath("/admin/reservas");
-  revalidatePath(`/admin/reservas/${reservation.id}`);
+  await updateReservationSafely(reservationId, "CHECKED_IN");
+  await recordAction(session.userId, reservationId, "admin.reservation.checkin");
 }
 
 export async function checkOutReservationAction(formData: FormData) {
   const session = await requireAdminSession();
   const reservationId = String(formData.get("reservationId") ?? "");
-  const reservation = await prisma.reservation.findUnique({ where: { id: reservationId } });
-  if (!reservation) throw new Error("NOT_FOUND");
-  if (reservation.status !== "CHECKED_IN") throw new Error("INVALID_STATUS");
+  await updateReservationSafely(reservationId, "CHECKED_OUT");
+  await recordAction(session.userId, reservationId, "admin.reservation.checkout");
+}
 
-  await prisma.reservation.update({
-    where: { id: reservation.id },
-    data: { status: "CHECKED_OUT" },
-  });
+export async function approveManualPixAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const reservationId = String(formData.get("reservationId") ?? "");
+  if (!reservationId) throw new Error("INVALID_RESERVATION");
+  const result = await prisma.$transaction(async tx => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new Error("NOT_FOUND");
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reservation.roomId}))`;
+    if (reservation.status !== "PENDING_PAYMENT" || (reservation.expiresAt && reservation.expiresAt <= new Date())) {
+      throw new Error("PRE_RESERVATION_EXPIRED_OR_CHANGED");
+    }
+    const conflict = await tx.reservation.findFirst({
+      where: {
+        id: { not: reservation.id }, roomId: reservation.roomId,
+        status: { in: ["PENDING_PAYMENT","CONFIRMED","CHECKED_IN"] },
+        checkinAt: { lt: reservation.checkoutAt }, checkoutAt: { gt: reservation.checkinAt },
+        OR: [{ status: { in: ["CONFIRMED","CHECKED_IN"] } }, { expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      select:{id:true},
+    });
+    const blocked = await tx.blockedDate.findFirst({
+      where:{roomId:reservation.roomId,startDate:{lt:reservation.checkoutAt},endDate:{gt:reservation.checkinAt}},
+      select:{id:true},
+    });
+    if(conflict || blocked)throw new Error("INVENTORY_CONFLICT");
+    const payment=await tx.payment.findFirst({where:{reservationId,provider:"MANUAL_PIX"},orderBy:{createdAt:"desc"}});
+    if(!payment || payment.status !== "PENDING")throw new Error("MANUAL_PIX_PAYMENT_NOT_PENDING");
+    await tx.payment.update({where:{id:payment.id},data:{status:"APPROVED"}});
+    await tx.reservation.update({where:{id:reservationId},data:{status:"CONFIRMED",expiresAt:null}});
+    await tx.paymentEvent.create({
+      data:{
+        paymentId:payment.id,reservationId,
+        type:"manual_pix.payment_verified_by_admin",
+        payload:{adminUserId:session.userId,verifiedAt:new Date().toISOString()},
+      },
+    });
+    return payment;
+  },{isolationLevel:"Serializable",maxWait:5000,timeout:15000});
   await writeAdminAuditLog({
-    adminUserId: session.userId,
-    action: "admin.reservation.checkout",
-    resource: "reservation",
-    metadata: { reservationId },
+    adminUserId:session.userId,action:"admin.payment.manual_pix_verified",
+    resource:"payment",metadata:{reservationId,paymentId:result.id},
   });
-
-  revalidatePath("/admin");
-  revalidatePath("/admin/reservas");
-  revalidatePath(`/admin/reservas/${reservation.id}`);
+  for(const path of ["/admin","/admin/reservas","/admin/financeiro",`/admin/reservas/${reservationId}`])revalidatePath(path);
 }

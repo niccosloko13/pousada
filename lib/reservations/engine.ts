@@ -83,6 +83,7 @@ export async function createPendingReservation(input: {
   arrivalTime?: string;
   notes?: string;
   holdMinutes?: number;
+  paymentProvider?: "MANUAL_PIX" | "MERCADOPAGO";
 }) {
   await releaseExpiredReservations();
 
@@ -209,7 +210,7 @@ export async function createPendingReservation(input: {
         reservationId: reservation.id,
         amount: new Prisma.Decimal(signalAmount.toFixed(2)),
         status: "PENDING",
-        provider: "MERCADOPAGO",
+        provider: input.paymentProvider ?? "MANUAL_PIX",
       },
     });
 
@@ -401,40 +402,83 @@ export async function confirmReservation(reservationId: string) {
 
 export async function confirmReservationFromPayment(reservationId: string, mpPaymentId: string) {
   return prisma.$transaction(async (tx) => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new Error("RESERVATION_NOT_FOUND");
+
+    // Payment approval and inventory confirmation must serialize with every
+    // other operation that can reserve or block this room.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reservation.roomId}))`;
+
     const payment = await tx.payment.findFirst({
       where: { reservationId },
       orderBy: { createdAt: "desc" },
     });
+    if (!payment) throw new Error("PAYMENT_NOT_FOUND");
 
-    if (!payment) {
-      throw new Error("PAYMENT_NOT_FOUND");
-    }
+    const now = new Date();
+    const expired = reservation.status === "EXPIRED" ||
+      (reservation.status === "PENDING_PAYMENT" && reservation.expiresAt !== null && reservation.expiresAt <= now);
 
+    const conflictingReservation = await tx.reservation.findFirst({
+      where: {
+        roomId: reservation.roomId,
+        id: { not: reservationId },
+        status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] },
+        checkinAt: { lt: reservation.checkoutAt },
+        checkoutAt: { gt: reservation.checkinAt },
+        OR: [
+          { expiresAt: null },
+          { expiresAt: { gt: now } },
+          { status: { in: ["CONFIRMED", "CHECKED_IN"] } },
+        ],
+      },
+      select: { id: true },
+    });
+    const blocked = await tx.blockedDate.findFirst({
+      where: {
+        roomId: reservation.roomId,
+        startDate: { lt: reservation.checkoutAt },
+        endDate: { gt: reservation.checkinAt },
+      },
+      select: { id: true },
+    });
+
+    const invalidState = !["PENDING_PAYMENT", "CONFIRMED"].includes(reservation.status);
+    const inventoryConflict = expired || invalidState || Boolean(conflictingReservation) || Boolean(blocked);
     await tx.payment.update({
       where: { id: payment.id },
-      data: {
-        status: "APPROVED",
-        mpPaymentId,
-      },
+      data: { status: "APPROVED", mpPaymentId },
     });
 
-    await tx.reservation.update({
-      where: { id: reservationId },
-      data: {
-        status: "CONFIRMED",
-        expiresAt: null,
-      },
-    });
+    if (!inventoryConflict) {
+      await tx.reservation.update({
+        where: { id: reservationId },
+        data: { status: "CONFIRMED", expiresAt: null },
+      });
+    } else if (reservation.status === "PENDING_PAYMENT") {
+      await tx.reservation.update({
+        where: { id: reservationId },
+        data: { status: "EXPIRED", expiresAt: null },
+      });
+    }
 
     await tx.paymentEvent.create({
       data: {
         paymentId: payment.id,
-        type: "payment.approved",
-        payload: { mpPaymentId },
+        type: inventoryConflict ? "payment.approved_inventory_conflict" : "payment.approved",
+        payload: {
+          mpPaymentId,
+          inventoryConflict,
+          reason: expired ? "HOLD_EXPIRED" : invalidState ? "INVALID_RESERVATION_STATE" : conflictingReservation ? "ROOM_ALREADY_RESERVED" : blocked ? "ROOM_BLOCKED" : null,
+        },
         reservationId,
       },
     });
 
-    return payment;
+    return { payment, confirmed: !inventoryConflict, inventoryConflict };
+  }, {
+    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    maxWait: 5000,
+    timeout: 15000,
   });
 }

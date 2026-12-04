@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createMercadoPagoPreference } from "@/lib/mercadopago/preference";
-import { prisma } from "@/lib/prisma";
 import { ensureRoomsSeeded } from "@/lib/reservations/ensureRoomsSeeded";
-import { createFreeTestReservation, createPendingReservation } from "@/lib/reservations/engine";
+import { createPendingReservation } from "@/lib/reservations/engine";
+import { getManualPixConfig } from "@/lib/pix/manualConfig";
+import { createStaticPixPayload, isValidPixCode } from "@/lib/pix/payload";
 import { logSecurityEvent } from "@/lib/security/logger";
 import { consumeRateLimit } from "@/lib/security/rateLimit";
 import { getClientIp, isTrustedOrigin } from "@/lib/security/request";
@@ -28,19 +28,6 @@ const bodySchema = z.object({
   voucherCode: z.string().optional(),
 });
 
-function normalizeVoucher(input?: string) {
-  if (!input) return "";
-  return input
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toUpperCase()
-    .trim();
-}
-
-function canUseFreeTestVoucher() {
-  return process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_FREE_VOUCHER === "true";
-}
-
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
@@ -64,32 +51,18 @@ export async function POST(request: Request) {
     await ensureRoomsSeeded();
     const json = await request.json();
     const data = bodySchema.parse(json);
-    const voucher = normalizeVoucher(data.voucherCode);
-    const isFreeTestVoucher = voucher === "GRATIS" && canUseFreeTestVoucher();
-
-    if (isFreeTestVoucher) {
-      const { reservation } = await createFreeTestReservation({
-        roomSlug: data.roomSlug,
-        checkin: data.checkin,
-        checkout: data.checkout,
-        adults: data.adults,
-        childrenFree: data.childrenFree,
-        childrenHalf: data.childrenHalf,
-        guest: data.guest,
-        arrivalTime: data.arrivalTime,
-        notes: data.notes,
-      });
-
-      return NextResponse.json({
-        ok: true,
-        mode: "test_free",
-        reservationCode: reservation.code,
-        reservationId: reservation.id,
-        completionUrl: `/reserva/sucesso?code=${encodeURIComponent(reservation.code)}&status=test_free&t=${encodeURIComponent(reservation.publicAccessToken ?? "")}`,
-      });
+    const config = await getManualPixConfig();
+    if (config.mode === "disabled") {
+      return NextResponse.json({ ok:false, error:"PIX_NOT_CONFIGURED" }, {status:503});
+    }
+    const pixBase = config.mode === "key"
+      ? createStaticPixPayload(config)
+      : config.copyPaste.trim();
+    if (!isValidPixCode(pixBase)) {
+      return NextResponse.json({ ok:false, error:"INVALID_PIX_CONFIG" }, {status:503});
     }
 
-    const { reservation, payment, room } = await createPendingReservation({
+    const { reservation, payment } = await createPendingReservation({
       roomSlug: data.roomSlug,
       checkin: data.checkin,
       checkout: data.checkout,
@@ -99,34 +72,24 @@ export async function POST(request: Request) {
       guest: data.guest,
       arrivalTime: data.arrivalTime,
       notes: data.notes,
+      holdMinutes: 120,
+      paymentProvider: "MANUAL_PIX",
     });
-
-    const preference = await createMercadoPagoPreference({
-      title: `Reserva ${reservation.code} - ${room.name}`,
-      amount: Number(payment.amount),
-      reservationCode: reservation.code,
-      reservationAccessToken: reservation.publicAccessToken ?? "",
-      payerEmail: data.guest.email,
-      payerName: data.guest.name,
-    });
-
-    await prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        mpPreferenceId: preference.id ?? null,
-        status: "PROCESSING",
-      },
-    });
-
-    const checkoutUrl = preference.sandbox_init_point ?? preference.init_point;
+    const pixCode = config.mode === "key"
+      ? createStaticPixPayload(config, Number(payment.amount))
+      : pixBase;
 
     return NextResponse.json({
-      ok: true,
-      reservationCode: reservation.code,
-      reservationId: reservation.id,
-      checkoutUrl,
-      preferenceId: preference.id,
-    });
+      ok:true,
+      mode:"manual_pix",
+      reservationCode:reservation.code,
+      reservationId:reservation.id,
+      pixCode,
+      pixMode:config.mode,
+      amount:Number(payment.amount),
+      expiresAt:reservation.expiresAt?.toISOString() ?? null,
+      message:"AGUARDANDO_COMPROVACAO_MANUAL",
+    },{headers:{"Cache-Control":"no-store, max-age=0"}});
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ ok: false, error: "INVALID_BODY", issues: error.issues }, { status: 400 });
@@ -153,9 +116,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "HOUSE_MIN_NIGHTS" }, { status: 400 });
     }
 
-    if (message === "MERCADOPAGO_ACCESS_TOKEN_MISSING") {
-      return NextResponse.json({ ok: false, error: "MP_NOT_CONFIGURED" }, { status: 500 });
-    }
+
 
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

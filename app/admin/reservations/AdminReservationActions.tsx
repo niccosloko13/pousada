@@ -3,12 +3,14 @@ import {
   checkInReservationAction,
   checkOutReservationAction,
   confirmReservationAction,
+  approveManualPixAction,
 } from "@/app/admin/reservations/actions";
 
 type Props = {
   reservationId: string;
   reservationStatus: string;
   paymentStatus: string | null;
+  paymentProvider: string | null;
 };
 
 function SubmitButton({
@@ -38,7 +40,7 @@ function SubmitButton({
   );
 }
 
-export function AdminReservationActions({ reservationId, reservationStatus, paymentStatus }: Props) {
+export function AdminReservationActions({ reservationId, reservationStatus, paymentStatus, paymentProvider }: Props) {
   const canConfirm = reservationStatus === "PENDING_PAYMENT" && paymentStatus === "APPROVED";
   const canCancel = reservationStatus !== "CANCELLED" && reservationStatus !== "CHECKED_OUT";
   const canCheckIn = reservationStatus === "CONFIRMED";
@@ -46,6 +48,12 @@ export function AdminReservationActions({ reservationId, reservationStatus, paym
 
   return (
     <div className="flex flex-wrap gap-2">
+      {paymentProvider === "MANUAL_PIX" && reservationStatus === "PENDING_PAYMENT" && paymentStatus === "PENDING" ? (
+        <form action={approveManualPixAction}>
+          <input type="hidden" name="reservationId" value={reservationId} />
+          <SubmitButton label="Conferi no banco: Pix recebido e confirmar" intent="primary" />
+        </form>
+      ) : null}
       <form action={confirmReservationAction}>
         <input type="hidden" name="reservationId" value={reservationId} />
         <SubmitButton label="Confirmar" intent="primary" disabled={!canConfirm} />

@@ -2,7 +2,6 @@ import pousada from "@/data/pousada.json";
 import { prisma } from "@/lib/prisma";
 
 let seedInFlight: Promise<void> | null = null;
-let syncChecked = false;
 
 function parseCapacity(capacity: string) {
   const match = capacity.match(/(\d+)/g);
@@ -12,9 +11,7 @@ function parseCapacity(capacity: string) {
 }
 
 async function seedRoomsFromCatalog() {
-  const catalogSlugs: string[] = [];
   for (const room of pousada.quartos) {
-    catalogSlugs.push(room.slug);
     const category = room.tipo === "casa" ? "casa" : room.tipo === "familia" ? "familia" : "casal";
     const pricingModel = room.preco_modelo === "por_pessoa" ? "por_pessoa" : "por_noite";
 
@@ -70,20 +67,14 @@ async function seedRoomsFromCatalog() {
     });
   }
 
-  await prisma.room.updateMany({
-    where: {
-      slug: { notIn: catalogSlugs },
-    },
-    data: {
-      isActive: false,
-    },
-  });
 }
 
 export async function ensureRoomsSeeded() {
   const count = await prisma.room.count();
-  const catalogCount = pousada.quartos.length;
-  const needsSync = count === 0 || count !== catalogCount || !syncChecked;
+  // The database is the source of truth after bootstrap. Never resync the
+  // static JSON catalog on ordinary requests: admins can create extra rooms
+  // and edit existing rooms independently of that legacy catalog.
+  const needsSync = count === 0;
 
   if (!needsSync) return { seeded: false, count };
 
@@ -93,7 +84,6 @@ export async function ensureRoomsSeeded() {
 
   await seedInFlight;
   seedInFlight = null;
-  syncChecked = true;
   const finalCount = await prisma.room.count();
   console.warn(`[reservations] Room catalog synchronized. Loaded rooms: ${finalCount}`);
   return { seeded: true, count: finalCount };
