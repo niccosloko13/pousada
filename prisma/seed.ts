@@ -9,60 +9,52 @@ function parseCapacity(capacity: string) {
   return Math.max(...nums);
 }
 
+function isUniqueConstraintError(error: unknown) {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
+}
+
 async function seedRooms() {
+  const existing = await prisma.room.findMany({ select: { slug: true } });
+  const existingSlugs = new Set(existing.map((room) => room.slug));
+
   for (const room of pousada.quartos) {
+    if (existingSlugs.has(room.slug)) continue;
+
     const capacity = parseCapacity(room.capacidade);
     const category =
       room.tipo === "casa" ? "casa" : room.tipo === "familia" ? "familia" : "casal";
 
-    await prisma.room.upsert({
-      where: { slug: room.slug },
-      create: {
-        slug: room.slug,
-        name: room.nome,
-        description: room.descricao,
-        category,
-        capacity,
-        bedSummary: room.tipo_de_cama,
-        pricingModel: room.preco_modelo ?? "por_noite",
-        pricePerNight: room.preco_modelo === "por_pessoa" ? null : room.preco_por_noite,
-        pricePerPerson: room.preco_modelo === "por_pessoa" ? room.preco_por_pessoa ?? 140 : null,
-        breakfastIncluded: room.cafe_da_manha_incluso,
-        metadata: {
-          comodidades: room.comodidades,
-          destaque: room.destaque,
-          imagem_capa: room.imagem_capa,
-          imagens: room.imagens,
-          quantidade_quartos: room.quantidade_quartos,
-          quantidade_banheiros: room.quantidade_banheiros,
-          sala: room.sala,
-          cozinha_completa: room.cozinha_completa,
-          varanda: room.varanda,
+    try {
+      await prisma.room.create({
+        data: {
+          slug: room.slug,
+          name: room.nome,
+          description: room.descricao,
+          category,
+          capacity,
+          bedSummary: room.tipo_de_cama,
+          pricingModel: room.preco_modelo ?? "por_noite",
+          pricePerNight: room.preco_modelo === "por_pessoa" ? null : room.preco_por_noite,
+          pricePerPerson: room.preco_modelo === "por_pessoa" ? room.preco_por_pessoa ?? 140 : null,
+          breakfastIncluded: room.cafe_da_manha_incluso,
+          metadata: {
+            comodidades: room.comodidades,
+            destaque: room.destaque,
+            imagem_capa: room.imagem_capa,
+            imagens: room.imagens,
+            quantidade_quartos: room.quantidade_quartos,
+            quantidade_banheiros: room.quantidade_banheiros,
+            sala: room.sala,
+            cozinha_completa: room.cozinha_completa,
+            varanda: room.varanda,
+          },
         },
-      },
-      update: {
-        name: room.nome,
-        description: room.descricao,
-        category,
-        capacity,
-        bedSummary: room.tipo_de_cama,
-        pricingModel: room.preco_modelo ?? "por_noite",
-        pricePerNight: room.preco_modelo === "por_pessoa" ? null : room.preco_por_noite,
-        pricePerPerson: room.preco_modelo === "por_pessoa" ? room.preco_por_pessoa ?? 140 : null,
-        breakfastIncluded: room.cafe_da_manha_incluso,
-        metadata: {
-          comodidades: room.comodidades,
-          destaque: room.destaque,
-          imagem_capa: room.imagem_capa,
-          imagens: room.imagens,
-          quantidade_quartos: room.quantidade_quartos,
-          quantidade_banheiros: room.quantidade_banheiros,
-          sala: room.sala,
-          cozinha_completa: room.cozinha_completa,
-          varanda: room.varanda,
-        },
-      },
-    });
+      });
+      existingSlugs.add(room.slug);
+    } catch (error) {
+      // Concurrent preview/build instances may create the same missing catalog row.
+      if (!isUniqueConstraintError(error)) throw error;
+    }
   }
 }
 
