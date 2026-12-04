@@ -98,6 +98,18 @@ export async function toggleRoomActiveAction(formData: FormData) {
   const active = String(formData.get("active") ?? "") === "true";
   if (!roomId) throw new Error("ROOM_ID_REQUIRED");
 
+  if (!active) {
+    const occupied = await prisma.reservation.count({
+      where: {
+        roomId,
+        status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] },
+        checkoutAt: { gt: new Date() },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }, { status: { in: ["CONFIRMED", "CHECKED_IN"] } }],
+      },
+    });
+    if (occupied > 0) throw new Error("ROOM_HAS_ACTIVE_RESERVATIONS");
+  }
+
   const room = await prisma.room.update({
     where: { id: roomId },
     data: { isActive: active },
