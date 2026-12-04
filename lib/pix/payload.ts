@@ -59,7 +59,7 @@ function withCrc(payloadWithoutCrc: string): string {
 }
 
 function parseValidPixCode(value: string): { code: string; fields: Tlv[] } {
-  const code = value.trim().replace(/\s+/g, "");
+  const code = value.trim().replace(/[\r\n\t]/g, "");
   if (code.length < 50 || code.length > 512 || !code.startsWith("000201")) {
     throw new Error("PIX_INVALID_CODE");
   }
