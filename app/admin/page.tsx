@@ -120,6 +120,17 @@ export default async function AdminDashboardPage() {
     }),
   ]);
 
+  const paymentConflictEvents = await prisma.paymentEvent.findMany({
+    where: { type: "payment.approved_inventory_conflict" },
+    orderBy: { createdAt: "desc" },
+    take: 8,
+    include: {
+      reservation: {
+        include: { customer: true, room: true },
+      },
+    },
+  });
+
   const receitaRecebida = Number(recebidoAgg._sum.amount ?? 0);
   const receitaPrevista = Number(aprovadasFuturas._sum.amount ?? 0);
 
@@ -253,6 +264,31 @@ export default async function AdminDashboardPage() {
           </div>
         </article>
       </section>
+
+      {paymentConflictEvents.length ? (
+        <section className="rounded-2xl border border-rose-300 bg-rose-50 p-4 shadow-sm">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+            <div className="min-w-0 flex-1">
+              <h2 className="font-extrabold text-rose-950">Pagamentos aprovados que exigem conferência</h2>
+              <p className="mt-1 text-sm text-rose-900">O provedor confirmou o pagamento, mas a acomodação não pôde ser confirmada automaticamente. Verifique o hóspede e providencie realocação ou estorno.</p>
+              <div className="mt-3 space-y-2">
+                {paymentConflictEvents.map((event) => (
+                  <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm">
+                    <div>
+                      <p className="font-bold text-slate-900">{event.reservation?.customer.name ?? "Reserva sem hóspede"} · {event.reservation?.room.name ?? "Acomodação não identificada"}</p>
+                      <p className="text-xs text-slate-600">{event.reservation?.code ?? event.reservationId ?? "Sem código"} · {event.createdAt.toLocaleString("pt-BR")}</p>
+                    </div>
+                    {event.reservation ? (
+                      <Link href={`/admin/reservas/${event.reservation.id}`} className="rounded-lg bg-rose-800 px-3 py-2 text-xs font-bold text-white">Analisar</Link>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="grid gap-4 lg:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
