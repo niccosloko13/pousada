@@ -46,7 +46,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-100">
       <div className="mx-auto grid w-full max-w-7xl gap-4 px-4 py-6 md:grid-cols-[250px_1fr] md:px-6">
-        <aside className="rounded-2xl bg-slate-900 p-4 text-slate-100">
+        <aside className="hidden rounded-2xl bg-slate-900 p-4 text-slate-100 md:block">
           <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-amber-300">Admin Pousada</p>
           <nav className="space-y-1">
             {nav.map((item) => {
