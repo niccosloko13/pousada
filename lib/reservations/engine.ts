@@ -10,6 +10,29 @@ type DateRange = {
   checkout: Date;
 };
 
+/**
+ * Advisory locks serialize inventory writers per room. PostgreSQL SERIALIZABLE
+ * can still abort a transaction that began waiting on that lock with P2034.
+ * Retry the whole transaction so the next attempt reads committed inventory
+ * and returns ROOM_NOT_AVAILABLE instead of exposing a 500 to a guest.
+ */
+async function runInventoryTransaction<T>(operation: () => Promise<T>): Promise<T> {
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const retryable = typeof error === "object" && error !== null &&
+        "code" in error && (error as { code?: unknown }).code === "P2034";
+      if (!retryable) throw error;
+      if (attempt === maxAttempts) throw new Error("ROOM_NOT_AVAILABLE");
+      const backoffMs = 40 * (2 ** (attempt - 1)) + Math.floor(Math.random() * 30);
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+    }
+  }
+  throw new Error("ROOM_NOT_AVAILABLE");
+}
+
 export async function checkAvailability(roomId: string, range: DateRange) {
   const blockingStatuses: ReservationStatus[] = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"];
 
@@ -127,7 +150,7 @@ export async function createPendingReservation(input: {
   const code = createSecureReservationCode();
   const publicAccessToken = crypto.randomBytes(24).toString("hex");
 
-  return prisma.$transaction(
+  return runInventoryTransaction(() => prisma.$transaction(
     async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${room.id}))`;
     const conflictingReservation = await tx.reservation.findFirst({
@@ -222,7 +245,7 @@ export async function createPendingReservation(input: {
       maxWait: 5_000,
       timeout: 15_000,
     },
-  );
+  ));
 }
 
 export async function createExternalBookingReservation(input: {
@@ -241,7 +264,7 @@ export async function createExternalBookingReservation(input: {
   const checkout = input.checkoutAt;
   if (checkout <= checkin) throw new Error("INVALID_DATE_RANGE");
 
-  return prisma.$transaction(
+  return runInventoryTransaction(() => prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.roomId}))`;
       const conflictingReservation = await tx.reservation.findFirst({
@@ -319,7 +342,7 @@ export async function createExternalBookingReservation(input: {
       maxWait: 5_000,
       timeout: 15_000,
     },
-  );
+  ));
 }
 
 function createSecureReservationCode() {
@@ -402,7 +425,7 @@ export async function confirmReservation(reservationId: string) {
 }
 
 export async function confirmReservationFromPayment(reservationId: string, mpPaymentId: string) {
-  return prisma.$transaction(async (tx) => {
+  return runInventoryTransaction(() => prisma.$transaction(async (tx) => {
     const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
     if (!reservation) throw new Error("RESERVATION_NOT_FOUND");
 
@@ -481,5 +504,5 @@ export async function confirmReservationFromPayment(reservationId: string, mpPay
     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     maxWait: 5000,
     timeout: 15000,
-  });
+  }));
 }

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { formatBrazilDate } from "@/lib/timezone";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { Coffee, Loader2, Lock, ShieldCheck, Timer, Wallet } from "lucide-react";
@@ -31,6 +32,7 @@ type CheckoutClientProps = {
 type StepKey = "dados" | "pagamento";
 
 export function CheckoutClient(props: CheckoutClientProps) {
+  const router = useRouter();
   const [step, setStep] = useState<StepKey>("dados");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -126,6 +128,10 @@ export function CheckoutClient(props: CheckoutClientProps) {
       setPixAmount(json.amount ?? pricing.signalDueNow);
       setPixExpiresAt(json.expiresAt ?? "");
       setPixCheckoutUrl(json.checkoutUrl ?? "");
+      if (json.checkoutUrl) {
+        router.replace(json.checkoutUrl);
+        return;
+      }
       setStep("pagamento");
       setLoading(false);
     } catch {
@@ -303,7 +309,7 @@ export function CheckoutClient(props: CheckoutClientProps) {
               <div className="mt-7 space-y-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
                   <h3 className="text-xl font-black tracking-tight text-slate-900">Pagamento seguro</h3>
-                  <p className="mt-1 text-sm text-slate-600">Você paga 50% de sinal por Pix diretamente à pousada e o restante no check-in. O pagamento será conferido pela recepção, sem aprovação automática.</p>
+                  <p className="mt-1 text-sm text-slate-600">Você paga 50% de sinal por Pix diretamente à pousada e o restante no check-in. A confirmação será exibida nesta página assim que o recebimento for validado.</p>
 
                   {pixCode ? (
                     <div className="mt-5 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
