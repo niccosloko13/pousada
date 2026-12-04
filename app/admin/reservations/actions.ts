@@ -119,3 +119,48 @@ export async function checkOutReservationAction(formData: FormData) {
   await updateReservationSafely(reservationId, "CHECKED_OUT");
   await recordAction(session.userId, reservationId, "admin.reservation.checkout");
 }
+
+export async function approveManualPixAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const reservationId = String(formData.get("reservationId") ?? "");
+  if (!reservationId) throw new Error("INVALID_RESERVATION");
+  const result = await prisma.$transaction(async tx => {
+    const reservation = await tx.reservation.findUnique({ where: { id: reservationId } });
+    if (!reservation) throw new Error("NOT_FOUND");
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reservation.roomId}))`;
+    if (reservation.status !== "PENDING_PAYMENT" || (reservation.expiresAt && reservation.expiresAt <= new Date())) {
+      throw new Error("PRE_RESERVATION_EXPIRED_OR_CHANGED");
+    }
+    const conflict = await tx.reservation.findFirst({
+      where: {
+        id: { not: reservation.id }, roomId: reservation.roomId,
+        status: { in: ["PENDING_PAYMENT","CONFIRMED","CHECKED_IN"] },
+        checkinAt: { lt: reservation.checkoutAt }, checkoutAt: { gt: reservation.checkinAt },
+        OR: [{ status: { in: ["CONFIRMED","CHECKED_IN"] } }, { expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      select:{id:true},
+    });
+    const blocked = await tx.blockedDate.findFirst({
+      where:{roomId:reservation.roomId,startDate:{lt:reservation.checkoutAt},endDate:{gt:reservation.checkinAt}},
+      select:{id:true},
+    });
+    if(conflict || blocked)throw new Error("INVENTORY_CONFLICT");
+    const payment=await tx.payment.findFirst({where:{reservationId,provider:"MANUAL_PIX"},orderBy:{createdAt:"desc"}});
+    if(!payment || payment.status !== "PENDING")throw new Error("MANUAL_PIX_PAYMENT_NOT_PENDING");
+    await tx.payment.update({where:{id:payment.id},data:{status:"APPROVED"}});
+    await tx.reservation.update({where:{id:reservationId},data:{status:"CONFIRMED",expiresAt:null}});
+    await tx.paymentEvent.create({
+      data:{
+        paymentId:payment.id,reservationId,
+        type:"manual_pix.payment_verified_by_admin",
+        payload:{adminUserId:session.userId,verifiedAt:new Date().toISOString()},
+      },
+    });
+    return payment;
+  },{isolationLevel:"Serializable",maxWait:5000,timeout:15000});
+  await writeAdminAuditLog({
+    adminUserId:session.userId,action:"admin.payment.manual_pix_verified",
+    resource:"payment",metadata:{reservationId,paymentId:result.id},
+  });
+  for(const path of ["/admin","/admin/reservas","/admin/financeiro",`/admin/reservas/${reservationId}`])revalidatePath(path);
+}
