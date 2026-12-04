@@ -11,7 +11,7 @@ export const dynamic="force-dynamic";
 const schema=z.object({
   mode:z.enum(["disabled","key","copy_paste"]),
   key:z.string().trim().max(77).default(""),
-  keyType:z.enum(["cpf","cnpj","email","phone","random"]).default("random"),
+  keyType:z.literal("cnpj").default("cnpj"),
   recipient:z.string().trim().max(25).default(""),
   city:z.string().trim().max(15).default(""),
   copyPaste:z.string().trim().max(512).default(""),
