@@ -11,6 +11,7 @@ import { validateAdminCsrf } from "@/lib/adminCsrf";
 import { getClientIp } from "@/lib/security/request";
 import { consumeRateLimit, clearRateLimit } from "@/lib/security/rateLimit";
 import { prisma } from "@/lib/prisma";
+import { shouldForceAdminPasswordChange } from "@/lib/adminPasswordPolicy";
 
 type ChangePasswordBody = {
   currentPassword?: string;
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   if (newPassword === currentPassword) return jsonError("PASSWORD_REUSE", 400);
 
   const user = await prisma.adminUser.findUnique({ where: { id: session.userId } });
-  if (!user || !user.isActive || user.sessionVersion !== session.sessionVersion || !user.mustChangePassword) {
+  if (!user || !user.isActive || user.sessionVersion !== session.sessionVersion || !shouldForceAdminPasswordChange(user)) {
     return jsonError("SESSION_EXPIRED", 401);
   }
 
@@ -99,8 +100,11 @@ export async function POST(request: Request) {
       where: {
         id: user.id,
         sessionVersion: session.sessionVersion,
-        mustChangePassword: true,
         isActive: true,
+        OR: [
+          { mustChangePassword: true },
+          { expiresAt: { not: null }, passwordChangedAt: null },
+        ],
       },
       data: {
         password: passwordHash,
