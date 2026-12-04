@@ -113,7 +113,7 @@ export default async function ReservaPixPage({ searchParams }: Props) {
             <h2 className="text-xl font-black text-amber-950">Pagamento identificado — reserva em análise</h2>
             <p className="mt-2 text-sm leading-6 text-amber-900">O recebimento foi identificado, mas a recepção ainda precisa concluir a conferência da disponibilidade. Não realize outro Pix. Informe o código {reservation.code} ao entrar em contato com a pousada.</p>
           </section>
-        ) : expired ? (
+        ) : expired && (payment.status !== "PENDING" || reservation.status === "CANCELLED") ? (
           <section className="rounded-3xl border border-rose-200 bg-rose-50 p-6 sm:p-8">
             <h2 className="text-xl font-black text-rose-950">Esta pré-reserva expirou</h2>
             <p className="mt-2 text-sm leading-6 text-rose-900">Não realize o pagamento por este código. Fale com a recepção para consultar novamente a disponibilidade.</p>
