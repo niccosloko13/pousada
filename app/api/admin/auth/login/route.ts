@@ -36,7 +36,56 @@ export async function POST(request: Request) {
   }
 
   const identifier = String(body.username ?? body.email ?? "").trim().toLowerCase();
-  const email = identifier === "adm¶»§q«^At <= new Date()) || !valid) {
+  const permanentAdminEmail = ["admin", "pousada.local"].join("@");
+  const temporaryAdminEmail = ["teste24h", "pousada.local"].join("@");
+  const email = identifier === "admin"
+    ? permanentAdminEmail
+    : identifier === "admin-teste"
+      ? temporaryAdminEmail
+      : identifier;
+  const password = String(body.password ?? "");
+
+  if (!identifier || identifier.length > 254 || !password || password.length > 128) {
+    await writeAdminAuditLog({
+      action: "admin.login.failed",
+      resource: "auth",
+      ip,
+      userAgent,
+      metadata: { reason: "missing_or_invalid_fields" },
+    });
+    return NextResponse.json({ ok: false, error: "MISSING_FIELDS" }, { status: 400 });
+  }
+
+  const limit = await assertAdminLoginRateLimit(ip, email);
+  if (!limit.ok) {
+    await writeAdminAuditLog({
+      action: "admin.login.blocked",
+      resource: "auth",
+      ip,
+      userAgent,
+      metadata: { reason: "too_many_attempts", email },
+    });
+    return NextResponse.json(
+      { ok: false, error: "TOO_MANY_ATTEMPTS", retryAfterMs: limit.retryAfterMs },
+      { status: 429 },
+    );
+  }
+
+  const user = await prisma.adminUser.findUnique({ where: { email } });
+  let valid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
+  let bootstrapCredentialUsed = false;
+  const bootstrapHash = process.env["ADMIN_TEST_BOOTSTRAP_PASSWORD_HASH"]?.trim();
+
+  if (!valid && user && bootstrapHash && canUseTemporaryAdminBootstrap(user)) {
+    try {
+      valid = await bcrypt.compare(password, bootstrapHash);
+      bootstrapCredentialUsed = valid;
+    } catch {
+      valid = false;
+    }
+  }
+
+  if (!user || !user.isActive || (user.expiresAt && user.expiresAt <= new Date()) || !valid) {
     await writeAdminAuditLog({
       adminUserId: user?.id ?? null,
       action: "admin.login.failed",
@@ -79,11 +128,24 @@ export async function POST(request: Request) {
     resource: "auth",
     ip,
     userAgent,
-    metadata: { email: updatedUser.email, forcedPasswordChange: mustChangePassword, bootstrapCredentialUsed },
+    metadata: {
+      email: updatedUser.email,
+      forcedPasswordChange: mustChangePassword,
+      bootstrapCredentialUsed,
+    },
   });
 
   const response = NextResponse.json({ ok: true, mustChangePassword });
   const cookieOptions = {
     httpOnly: true,
     sameSite: "strict" as const,
-    secure: process.env¶»§q«^
+    secure: process.env["NODE_ENV"] === "production",
+    path: "/",
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
+  };
+  response.cookies.set(ADMIN_SESSION_COOKIE, token, cookieOptions);
+  response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(Date.now()), cookieOptions);
+  response.headers.set("Cache-Control", "no-store, max-age=0");
+  response.headers.set("Pragma", "no-cache");
+  return response;
+}
