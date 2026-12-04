@@ -35,7 +35,8 @@ export async function POST(request: Request) {
   }
 
   const identifier = String(body.username ?? body.email ?? "").trim().toLowerCase();
-  const email = identifier === "admin" ? "admin@pousada.local" : identifier;
+  const email = identifier === "admin" ? "admin@pousada.local" :
+    identifier === "admin-teste" ? "teste24h@pousada.local" : identifier;
   const password = String(body.password ?? "");
 
   if (!identifier || identifier.length > 254 || !password || password.length > 128) {
