@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import Image from "next/image";
 import { Coffee, Loader2, Lock, ShieldCheck, Timer, Wallet } from "lucide-react";
 import type { StayBreakdown } from "@/lib/reservations/pricing";
 import { formatCurrencyBRL } from "@/lib/reservation";
