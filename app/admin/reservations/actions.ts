@@ -100,7 +100,7 @@ export async function cancelReservationAction(formData: FormData) {
   const payment = await getLatestPayment(reservationId);
   if (payment?.status === "APPROVED") throw new Error("CANCEL_NOT_ALLOWED_WITH_APPROVED_PAYMENT");
   await updateReservationSafely(reservationId, "CANCELLED");
-  if (payment && payment.status !== "APPROVED") {
+  if (payment) {
     await prisma.payment.update({ where: { id: payment.id }, data: { status: "REJECTED" } });
   }
   await recordAction(session.userId, reservationId, "admin.reservation.cancelled");
