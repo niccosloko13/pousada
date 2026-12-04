@@ -81,6 +81,8 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
       if (!response.ok || !json.ok) {
         if (json.error === "RESERVATION_EXISTS") {
           setFeedback("Este dia já está reservado e não pode ser bloqueado manualmente.");
+        } else if (json.error === "DATE_ALREADY_BLOCKED") {
+          setFeedback("Esta data já possui um bloqueio ou uma reserva interna.");
         } else {
           setFeedback("Não foi possível concluir a ação. Tente novamente.");
         }
@@ -144,6 +146,7 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700">
           <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded bg-emerald-500" /> Disponível</span>
           <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded bg-rose-500" /> Reservado</span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded border-2 border-rose-500 bg-rose-100" /> Uso interno</span>
           <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded bg-slate-400" /> Bloqueado</span>
           <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded border-2 border-cyan-500 bg-cyan-100" /> Hoje</span>
           <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1"><span className="h-3 w-3 rounded bg-slate-200" /> Final de semana</span>
@@ -164,7 +167,7 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
             return <article key={row.roomId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div><h3 className="text-sm font-extrabold text-slate-900">{row.roomName}</h3><p className="text-xs text-slate-500">{row.roomCategory}{row.isActive?"":" · inativo"}</p></div>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${cell.state==="available"?"bg-emerald-100 text-emerald-900":cell.state==="reserved"?"bg-rose-100 text-rose-900":"bg-slate-200 text-slate-900"}`}>{labels[cell.state]}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${cell.state==="available"?"bg-emerald-100 text-emerald-900":cell.state==="reserved"||cell.state==="internal_reserved"?"bg-rose-100 text-rose-900":"bg-slate-200 text-slate-900"}`}>{labels[cell.state]}</span>
               </div>
               {cell.state==="reserved" ? <p className="mt-2 text-xs text-slate-700">{cell.guestName} · {cell.reservationCode}</p> : null}
               {cell.state==="internal_reserved" ? <p className="mt-2 text-xs font-semibold text-rose-800">Uso interno da pousada · sem hóspede ou cobrança</p> : null}
