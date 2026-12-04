@@ -82,7 +82,6 @@ export async function releaseExpiredReservations() {
     },
     data: {
       status: "EXPIRED",
-      expiresAt: null,
     },
   });
 }
@@ -94,7 +93,7 @@ export async function releaseExpiredReservation(reservationId: string) {
 
   await prisma.reservation.update({
     where: { id: reservationId },
-    data: { status: "EXPIRED", expiresAt: null },
+    data: { status: "EXPIRED" },
   });
 
   return { ok: true as const };
