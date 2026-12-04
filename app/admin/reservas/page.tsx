@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdminSession } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrencyBRL } from "@/lib/reservation";
 
@@ -14,6 +15,7 @@ function pick(value: string | string[] | undefined, fallback: string) {
 }
 
 export default async function AdminReservasPage({ searchParams }: PageProps) {
+  await requireAdminSession();
   const params = (await searchParams) ?? {};
   const filter = pick(params.status, "all");
 

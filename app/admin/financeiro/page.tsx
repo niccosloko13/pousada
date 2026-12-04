@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/adminAuth";
 import { formatCurrencyBRL } from "@/lib/reservation";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminFinanceiroPage() {
+  await requireAdminSession();
   const [approved, pendingReservation, recentPayments] = await Promise.all([
     prisma.payment.aggregate({
       where: { status: "APPROVED" },

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requireAdminSession } from "@/lib/adminAuth";
 import { AdminReservationActions } from "@/app/admin/reservations/AdminReservationActions";
 import { prisma } from "@/lib/prisma";
 import { formatCurrencyBRL } from "@/lib/reservation";
@@ -11,6 +12,7 @@ type Props = {
 };
 
 export default async function AdminReservaDetalhePage({ params }: Props) {
+  await requireAdminSession();
   const { id } = await params;
 
   const reservation = await prisma.reservation.findUnique({

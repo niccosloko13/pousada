@@ -67,19 +67,25 @@ async function seedRooms() {
 }
 
 async function seedAdmin() {
-  const email = process.env.ADMIN_EMAIL ?? "admin@pousada.local";
-  const password = process.env.ADMIN_PASSWORD ?? "admin123";
-  const hash = await bcrypt.hash(password, 10);
+  // Never overwrite an existing administrator during a deployment seed.
+  const existingAdmin = await prisma.adminUser.findFirst({ select: { id: true } });
+  if (existingAdmin) return;
 
-  await prisma.adminUser.upsert({
-    where: { email },
-    create: {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.warn("[seed] Admin account not created: ADMIN_EMAIL/ADMIN_PASSWORD are not configured.");
+    return;
+  }
+
+  const hash = await bcrypt.hash(password, 12);
+  await prisma.adminUser.create({
+    data: {
       email,
       name: "Administrador",
       password: hash,
-    },
-    update: {
-      password: hash,
+      isActive: true,
+      mustChangePassword: true,
     },
   });
 }

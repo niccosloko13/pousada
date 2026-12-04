@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminClientesPage() {
+  await requireAdminSession();
   const customers = await prisma.customer.findMany({
     orderBy: { createdAt: "desc" },
     take: 60,

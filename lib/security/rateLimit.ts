@@ -7,6 +7,7 @@ export type RateLimitInput = {
   limit: number;
   windowMs: number;
   blockMs?: number;
+  failClosed?: boolean;
 };
 
 export async function consumeRateLimit(input: RateLimitInput) {
@@ -63,7 +64,10 @@ export async function consumeRateLimit(input: RateLimitInput) {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch {
-    // Fail-open to avoid availability regressions.
+    if (input.failClosed) {
+      return { ok: false as const, retryAfterMs: input.blockMs ?? input.windowMs };
+    }
+    // Public booking/payment limits remain fail-open to avoid availability regressions.
     return { ok: true as const, remaining: Math.max(0, input.limit - 1), resetAt: new Date(now.getTime() + input.windowMs) };
   }
 }

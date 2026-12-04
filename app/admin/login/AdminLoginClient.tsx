@@ -60,12 +60,12 @@ export function AdminLoginClient({ expiredByIdle }: AdminLoginClientProps) {
         headers: { "content-type": "application/json", "x-admin-csrf": csrfToken },
         body: JSON.stringify({ email, password }),
       });
-      const json = (await response.json()) as { ok?: boolean; error?: string; retryAfterMs?: number };
+      const json = (await response.json()) as { ok?: boolean; error?: string; retryAfterMs?: number; mustChangePassword?: boolean };
       if (!response.ok || !json.ok) {
         if (json.error === "TOO_MANY_ATTEMPTS") {
           setError("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.");
         } else if (json.error === "MISSING_FIELDS") {
-          setError("Preencha e-mail e senha.");
+          setError("Preencha usuário e senha.");
         } else if (json.error === "CSRF_INVALID") {
           await loadCsrf().catch(() => {});
           setError("Sessão de formulário inválida. Atualize a página e tente novamente.");
@@ -76,7 +76,7 @@ export function AdminLoginClient({ expiredByIdle }: AdminLoginClientProps) {
         return;
       }
 
-      router.replace("/admin");
+      router.replace(json.mustChangePassword ? "/admin/change-password" : "/admin");
       router.refresh();
     } catch {
       setError("Falha ao autenticar. Verifique sua conexão e tente novamente.");
@@ -99,14 +99,14 @@ export function AdminLoginClient({ expiredByIdle }: AdminLoginClientProps) {
 
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block space-y-1 text-sm font-medium text-slate-700">
-          <span>E-mail</span>
+          <span>Usuário ou e-mail</span>
           <input
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            type="email"
+            type="text"
             className="h-11 w-full rounded-xl border border-slate-300 px-3 outline-none ring-cyan-500 focus:ring-2"
-            placeholder="admin@pousada.local"
-            autoComplete="email"
+            placeholder="admin"
+            autoComplete="username"
           />
         </label>
         <label className="block space-y-1 text-sm font-medium text-slate-700">

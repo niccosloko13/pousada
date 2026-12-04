@@ -17,7 +17,7 @@ const nav = [
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isLoginPage = pathname === "/admin/login";
+  const isAuthPage = pathname === "/admin/login" || pathname === "/admin/change-password";
   const [csrfToken, setCsrfToken] = useState("");
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
     router.refresh();
   }
 
-  if (isLoginPage) {
+  if (isAuthPage) {
     return <div className="min-h-screen bg-slate-100 px-4 py-12 md:px-6">{children}</div>;
   }
 

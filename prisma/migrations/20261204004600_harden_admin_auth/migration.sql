@@ -1,0 +1,6 @@
+ALTER TABLE "AdminUser"
+  ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN "mustChangePassword" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "sessionVersion" INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN "passwordChangedAt" TIMESTAMP(3),
+  ADD COLUMN "lastLoginAt" TIMESTAMP(3);

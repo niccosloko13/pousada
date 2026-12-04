@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdminSession } from "@/lib/adminAuth";
 import {
   AlertTriangle,
   ArrowRight,
@@ -40,6 +41,7 @@ function overlapNightsInRange(startA: Date, endA: Date, startB: Date, endB: Date
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdminSession();
   const now = new Date();
   const dayStart = startOfDay(now);
   const dayEnd = endOfDay(now);
