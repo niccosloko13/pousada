@@ -76,8 +76,26 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             Sair
           </button>
         </aside>
-        <main className="space-y-4">{children}</main>
+        <main className="space-y-4 pb-24 md:pb-0">{children}</main>
       </div>
+
+      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] backdrop-blur md:hidden">
+        {nav.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-bold ${active ? "text-cyan-800" : "text-slate-500"}`}
+            >
+              <Icon className="h-5 w-5" />
+              <span className="max-w-full truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }
