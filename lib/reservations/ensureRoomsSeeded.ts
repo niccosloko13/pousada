@@ -83,7 +83,10 @@ async function seedRoomsFromCatalog() {
 export async function ensureRoomsSeeded() {
   const count = await prisma.room.count();
   const catalogCount = pousada.quartos.length;
-  const needsSync = count === 0 || count !== catalogCount || !syncChecked;
+  // Never overwrite live admin edits on a cold serverless instance. Catalog
+  // sync is only a bootstrap/recovery operation when inventory is empty or
+  // the catalog cardinality has intentionally changed.
+  const needsSync = count === 0 || count !== catalogCount;
 
   if (!needsSync) return { seeded: false, count };
 
