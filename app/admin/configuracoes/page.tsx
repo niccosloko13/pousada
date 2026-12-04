@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, Info, Loader2, ShieldCheck } from "lucide-react";
+import { ManualPixSettings } from "@/components/admin/ManualPixSettings";
 
 type GatewayConfig = {
   gateway: "mercadopago" | "pagseguro";
@@ -104,6 +105,7 @@ export default function AdminConfiguracoesPage() {
 
   return (
     <div className="space-y-4">
+      <ManualPixSettings />
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Configurações do gateway</h1>
         <p className="mt-1 text-sm text-slate-600">Segredos ficam no backend; o painel nunca expõe Access Token em texto claro.</p>
