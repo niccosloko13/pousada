@@ -45,25 +45,24 @@ export async function POST(request: Request) {
       });
       if (reservation) return "RESERVATION_EXISTS" as const;
 
-      const existingManual = await tx.blockedDate.findFirst({
+      const existingBlock = await tx.blockedDate.findFirst({
         where: {
           roomId: body.roomId,
-          reason: "manual_block",
           startDate: { lt: end },
           endDate: { gt: start },
         },
         select: { id: true },
       });
-      if (!existingManual) {
-        await tx.blockedDate.create({
-          data: { roomId: body.roomId, startDate: start, endDate: end, reason: "manual_block" },
-        });
-      }
+      if (existingBlock) return "DATE_ALREADY_BLOCKED" as const;
+
+      await tx.blockedDate.create({
+        data: { roomId: body.roomId, startDate: start, endDate: end, reason: "manual_block" },
+      });
       return "OK" as const;
     }, { isolationLevel: "Serializable", maxWait: 5000, timeout: 10000 });
 
     if (result === "ROOM_NOT_FOUND") return NextResponse.json({ ok: false, error: result }, { status: 404 });
-    if (result === "RESERVATION_EXISTS") return NextResponse.json({ ok: false, error: result }, { status: 409 });
+    if (result === "RESERVATION_EXISTS" || result === "DATE_ALREADY_BLOCKED") return NextResponse.json({ ok: false, error: result }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ ok: false, error: "INVALID_BODY" }, { status: 400 });
