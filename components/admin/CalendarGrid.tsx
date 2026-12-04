@@ -11,8 +11,8 @@ type CalendarGridProps = {
 
 type OpenMenu = { roomId: string; iso: string } | null;
 
-function cellTone(state: "available" | "reserved" | "blocked") {
-  if (state === "reserved") return "border-rose-500 bg-rose-500/90 hover:bg-rose-500";
+function cellTone(state: "available" | "reserved" | "internal_reserved" | "blocked") {
+  if (state === "reserved" || state === "internal_reserved") return "border-rose-500 bg-rose-500/90 hover:bg-rose-500";
   if (state === "blocked") return "border-slate-400 bg-slate-300 hover:bg-slate-400";
   return "border-emerald-500 bg-emerald-500/85 hover:bg-emerald-500";
 }
@@ -48,6 +48,7 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
     () => ({
       available: "Disponível",
       reserved: "Reservado",
+      internal_reserved: "Reserva interna",
       blocked: "Bloqueado manual",
     }),
     [],
@@ -94,6 +95,47 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
     }
   }
 
+  async function doInternalReservation(action: "reserve" | "release", roomId: string, date: string) {
+    const key = `internal-${action}:${roomId}:${date}`;
+    setLoadingKey(key);
+    setFeedback(null);
+    try {
+      const response = await fetch("/api/admin/calendar/internal-reservation", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-admin-csrf": csrfToken,
+        },
+        body: JSON.stringify({ roomId, date, action }),
+      });
+      const json = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !json.ok) {
+        if (json.error === "RESERVATION_EXISTS") {
+          setFeedback("Já existe uma reserva de hóspede nesta data.");
+        } else if (json.error === "DATE_ALREADY_BLOCKED") {
+          setFeedback("Esta data já está bloqueada. Desbloqueie primeiro para reservar internamente.");
+        } else if (json.error === "ALREADY_INTERNAL_RESERVED") {
+          setFeedback("Esta data já está reservada para uso interno.");
+        } else {
+          setFeedback("Não foi possível concluir a reserva interna. Tente novamente.");
+        }
+        return;
+      }
+      setFeedback(action === "reserve" ? "Data reservada para uso interno da pousada." : "Reserva interna removida.");
+      setOpenMenu(null);
+      router.refresh();
+    } catch {
+      setFeedback("Falha de conexão ao salvar a reserva interna.");
+    } finally {
+      setLoadingKey(null);
+    }
+  }
+
+  function openGuestReservation(roomId: string, date: string) {
+    const params = new URLSearchParams({ roomId, checkin: date, source: "reception" });
+    router.push(`/admin/reservas/nova?${params.toString()}`);
+  }
+
   return (
     <div className="space-y-4">
       {feedback ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{feedback}</p> : null}
@@ -125,9 +167,15 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${cell.state==="available"?"bg-emerald-100 text-emerald-900":cell.state==="reserved"?"bg-rose-100 text-rose-900":"bg-slate-200 text-slate-900"}`}>{labels[cell.state]}</span>
               </div>
               {cell.state==="reserved" ? <p className="mt-2 text-xs text-slate-700">{cell.guestName} · {cell.reservationCode}</p> : null}
+              {cell.state==="internal_reserved" ? <p className="mt-2 text-xs font-semibold text-rose-800">Uso interno da pousada · sem hóspede ou cobrança</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                {cell.state==="available" && row.isActive ? <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doAction("block",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-bold">Bloquear data</button> : null}
+                {cell.state==="available" && row.isActive ? <>
+                  <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doAction("block",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-bold">Bloquear data</button>
+                  <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doInternalReservation("reserve",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800">Reservar internamente</button>
+                  <button type="button" onClick={()=>openGuestReservation(row.roomId,mobileDay)} className="min-h-11 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white">Criar reserva de hóspede</button>
+                </> : null}
                 {cell.state==="blocked" ? <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doAction("unblock",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-bold">Desbloquear data</button> : null}
+                {cell.state==="internal_reserved" ? <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doInternalReservation("release",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-800">Liberar reserva interna</button> : null}
                 {cell.reservationId ? <button type="button" onClick={()=>router.push(`/admin/reservas/${cell.reservationId}`)} className="min-h-11 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white">Ver reserva</button> : null}
               </div>
             </article>
@@ -190,13 +238,15 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
                             title={
                               cell.state === "reserved"
                                 ? `${labels.reserved}: ${cell.guestName ?? "Hóspede"} (${cell.checkinLabel} → ${cell.checkoutLabel})`
-                                : labels[cell.state]
+                                : cell.state === "internal_reserved"
+                                  ? "Reserva interna · uso da pousada"
+                                  : labels[cell.state]
                             }
                             aria-label={`${row.roomName} em ${day.iso}: ${labels[cell.state]}`}
                           />
 
                           {isOpen ? (
-                            <div className="absolute left-1 top-12 z-40 w-52 rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xl">
+                            <div className="absolute left-1 top-12 z-40 w-64 rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xl">
                               <p className="px-1 pb-2 text-xs font-semibold text-slate-600">{day.dayNumber}/{day.iso.slice(5, 7)} · {labels[cell.state]}</p>
                               {cell.state === "reserved" ? (
                                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-2 text-xs text-rose-900">
@@ -204,23 +254,69 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
                                   <p className="mt-1">{cell.checkinLabel} → {cell.checkoutLabel}</p>
                                 </div>
                               ) : null}
+                              {cell.state === "internal_reserved" ? (
+                                <div className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-2 text-xs text-rose-900">
+                                  <p className="font-semibold">Reserva interna</p>
+                                  <p className="mt-1">Uso da pousada · sem hóspede ou cobrança</p>
+                                </div>
+                              ) : null}
                               <div className="mt-2 space-y-1">
-                                <button
-                                  type="button"
-                                  disabled={cell.state === "reserved" || loadingKey === `block:${row.roomId}:${day.iso}`}
-                                  onClick={() => doAction("block", row.roomId, day.iso)}
-                                  className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  Bloquear dia
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={cell.state !== "blocked" || loadingKey === `unblock:${row.roomId}:${day.iso}`}
-                                  onClick={() => doAction("unblock", row.roomId, day.iso)}
-                                  className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  Desbloquear dia
-                                </button>
+                                {cell.state === "available" && row.isActive ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(loadingKey)}
+                                      onClick={() => doAction("block", row.roomId, day.iso)}
+                                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      Bloquear dia
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(loadingKey)}
+                                      onClick={() => doInternalReservation("reserve", row.roomId, day.iso)}
+                                      className="w-full rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-left text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      Reservar internamente
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openGuestReservation(row.roomId, day.iso)}
+                                      className="w-full rounded-lg bg-slate-900 px-2 py-1.5 text-left text-xs font-semibold text-white hover:bg-slate-800"
+                                    >
+                                      Criar reserva de hóspede
+                                    </button>
+                                  </>
+                                ) : null}
+                                {cell.state === "blocked" ? (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(loadingKey)}
+                                    onClick={() => doAction("unblock", row.roomId, day.iso)}
+                                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Desbloquear dia
+                                  </button>
+                                ) : null}
+                                {cell.state === "internal_reserved" ? (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(loadingKey)}
+                                    onClick={() => doInternalReservation("release", row.roomId, day.iso)}
+                                    className="w-full rounded-lg border border-rose-200 px-2 py-1.5 text-left text-xs font-semibold text-rose-800 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Liberar reserva interna
+                                  </button>
+                                ) : null}
+                                {cell.state === "reserved" && cell.reservationId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => router.push(`/admin/reservas/${cell.reservationId}`)}
+                                    className="w-full rounded-lg bg-slate-900 px-2 py-1.5 text-left text-xs font-semibold text-white hover:bg-slate-800"
+                                  >
+                                    Ver reserva
+                                  </button>
+                                ) : null}
                               </div>
                             </div>
                           ) : null}
