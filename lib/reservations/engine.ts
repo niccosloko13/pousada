@@ -111,7 +111,7 @@ export async function createPendingReservation(input: {
 
   const checkinAt = parseStayDate(input.checkin, "13:00:00");
   const checkoutAt = parseStayDate(input.checkout, "15:00:00");
-  if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt) {
+  if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt || input.checkout <= input.checkin) {
     throw new Error("INVALID_DATE_RANGE");
   }
 
@@ -663,7 +663,7 @@ export async function createAdminReservation(input: {
 
   const checkinAt = parseStayDate(input.checkin, "13:00:00");
   const checkoutAt = parseStayDate(input.checkout, "15:00:00");
-  if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt) {
+  if (Number.isNaN(checkinAt.getTime()) || Number.isNaN(checkoutAt.getTime()) || checkoutAt <= checkinAt || input.checkout <= input.checkin) {
     throw new Error("INVALID_DATE_RANGE");
   }
 
