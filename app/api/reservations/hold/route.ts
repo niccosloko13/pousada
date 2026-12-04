@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       guest: data.guest,
       arrivalTime: data.arrivalTime,
       notes: data.notes,
-      holdMinutes: 120,
+      holdMinutes: 1440,
       paymentProvider: "MANUAL_PIX",
     });
     const pixCode = config.mode === "key"
