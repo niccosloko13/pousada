@@ -18,7 +18,7 @@ export type CalendarDay = {
   isWeekend: boolean;
 };
 
-export type DayCellState = "available" | "reserved" | "blocked";
+export type DayCellState = "available" | "reserved" | "internal_reserved" | "blocked";
 
 export type DayCell = {
   state: DayCellState;
@@ -28,6 +28,7 @@ export type DayCell = {
   checkinLabel?: string;
   checkoutLabel?: string;
   blockedId?: string;
+  internalReservation?: boolean;
 };
 
 export type RoomCalendarRow = {
@@ -112,6 +113,7 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
         roomId: true,
         startDate: true,
         endDate: true,
+        reason: true,
       },
     }),
   ]);
@@ -138,7 +140,16 @@ export async function buildAvailabilityCalendar(monthDate: Date): Promise<Availa
 
       const blocked = roomBlocks.find((b) => b.startDate < end && b.endDate > start);
       if (blocked) {
-        cells[day.iso] = { state: "blocked", blockedId: blocked.id };
+        if (blocked.reason === "internal_reservation") {
+          cells[day.iso] = {
+            state: "internal_reserved",
+            blockedId: blocked.id,
+            internalReservation: true,
+            guestName: "Uso interno da pousada",
+          };
+        } else {
+          cells[day.iso] = { state: "blocked", blockedId: blocked.id };
+        }
         return;
       }
 
