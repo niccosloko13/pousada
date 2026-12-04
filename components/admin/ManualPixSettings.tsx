@@ -32,7 +32,7 @@ export function ManualPixSettings() {
     body:JSON.stringify(config),
    });
    const body=await r.json();
-   if(!r.ok)throw new Error(body.error==="INVALID_PIX_CONFIGURATION"?"Chave ou código Pix inválido":"Falha ao salvar");
+   if(!r.ok)throw new Error(body.error==="INVALID_PIX_CONFIGURATION"?"Confira o CNPJ ou use um Pix Copia e Cola estático válido. QR dinâmico não pode ser reutilizado.":"Falha ao salvar");
    setConfig(body.config);
    setFeedback("Configuração Pix salva e registrada no histórico administrativo");
   }catch(e){setFeedback(e instanceof Error?e.message:"Falha de conexão");}
@@ -56,7 +56,7 @@ export function ManualPixSettings() {
    <label className="space-y-1 text-sm font-semibold">Nome do beneficiário<input maxLength={25} className="h-11 w-full rounded-xl border border-slate-300 px-3" value={config.recipient} onChange={e=>setConfig(x=>({...x,recipient:e.target.value}))} /></label>
    <label className="space-y-1 text-sm font-semibold">Cidade<input maxLength={15} className="h-11 w-full rounded-xl border border-slate-300 px-3" value={config.city} onChange={e=>setConfig(x=>({...x,city:e.target.value}))} /></label>
   </div>:null}
-  {config.mode==="copy_paste" ? <label className="block space-y-1 text-sm font-semibold">Código Pix Copia e Cola<textarea rows={4} maxLength={512} className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs" value={config.copyPaste} onChange={e=>setConfig(x=>({...x,copyPaste:e.target.value}))} /><span className="text-xs font-normal text-slate-500">Validação do formato BR Code e checksum CRC16 antes de salvar</span></label>:null}
+  {config.mode==="copy_paste" ? <label className="block space-y-1 text-sm font-semibold">Código Pix Copia e Cola<textarea rows={4} maxLength={512} className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs" value={config.copyPaste} onChange={e=>setConfig(x=>({...x,copyPaste:e.target.value}))} /><span className="text-xs font-normal leading-5 text-slate-500">Use um Pix Copia e Cola estático. O sistema ajusta o valor do sinal e o identificador da reserva em cada pagamento. QR dinâmico de cobrança não pode ser reutilizado.</span></label>:null}
   <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Atenção: Pix manual não comprova recebimento. A reserva só deve ser marcada como paga após conciliação financeira. O QR Code sempre corresponderá ao código Pix selecionado, com confirmação manual do recebimento.</p>
   {feedback?<p role="status" className="text-sm font-semibold text-slate-800">{feedback}</p>:null}
   <button type="button" disabled={saving||!csrf} onClick={save} className="h-12 rounded-xl bg-slate-900 px-5 text-sm font-extrabold text-white disabled:opacity-50">{saving?"Salvando...":"Salvar configuração Pix"}</button>
