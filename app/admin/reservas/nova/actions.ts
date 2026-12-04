@@ -26,8 +26,10 @@ const schema = z.object({
 });
 
 function validDate(value: string) {
-  const d = new Date(value + "T12:00:00-03:00");
-  return !Number.isNaN(d.getTime()) && d.toLocaleDateString("en-CA", {timeZone:"America/Sao_Paulo"}) === value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
 
 export async function createManualReservationAction(formData: FormData) {
