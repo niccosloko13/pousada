@@ -32,6 +32,7 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [mobileDay, setMobileDay] = useState(calendar.days.find(day => day.isToday)?.iso ?? calendar.days[0]?.iso ?? "");
 
   useEffect(() => {
     fetch("/api/admin/auth/csrf")
@@ -106,7 +107,34 @@ export function CalendarGrid({ calendar }: CalendarGridProps) {
         </div>
       </div>
 
-      <div className="overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="space-y-3 md:hidden">
+        <label className="block rounded-xl border border-slate-200 bg-white p-3 text-sm font-bold text-slate-800">
+          Data para consultar
+          <select value={mobileDay} onChange={(e)=>setMobileDay(e.target.value)} className="mt-2 h-12 w-full rounded-lg border border-slate-300 px-3">
+            {calendar.days.map(day=><option key={day.iso} value={day.iso}>{day.dayNumber} · {day.label} · {day.iso.slice(5,7)}/{day.iso.slice(0,4)}</option>)}
+          </select>
+        </label>
+        <div className="space-y-2">
+          {calendar.rows.map(row=>{
+            const cell=row.cells[mobileDay];
+            if(!cell)return null;
+            return <article key={row.roomId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><h3 className="text-sm font-extrabold text-slate-900">{row.roomName}</h3><p className="text-xs text-slate-500">{row.roomCategory}{row.isActive?"":" · inativo"}</p></div>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${cell.state==="available"?"bg-emerald-100 text-emerald-900":cell.state==="reserved"?"bg-rose-100 text-rose-900":"bg-slate-200 text-slate-900"}`}>{labels[cell.state]}</span>
+              </div>
+              {cell.state==="reserved" ? <p className="mt-2 text-xs text-slate-700">{cell.guestName} · {cell.reservationCode}</p> : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {cell.state==="available" && row.isActive ? <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doAction("block",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-bold">Bloquear data</button> : null}
+                {cell.state==="blocked" ? <button type="button" disabled={Boolean(loadingKey)} onClick={()=>doAction("unblock",row.roomId,mobileDay)} className="min-h-11 rounded-lg border border-slate-300 px-3 text-xs font-bold">Desbloquear data</button> : null}
+                {cell.reservationId ? <button type="button" onClick={()=>router.push(`/admin/reservas/${cell.reservationId}`)} className="min-h-11 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white">Ver reserva</button> : null}
+              </div>
+            </article>
+          })}
+        </div>
+      </div>
+
+      <div className="hidden overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
         <div className="min-w-[1320px]">
           <div className="sticky top-0 z-30 grid grid-cols-[320px_repeat(var(--days),minmax(38px,1fr))] border-b border-slate-200 bg-white" style={{ ["--days" as string]: calendar.days.length }}>
             <div className="sticky left-0 z-40 border-r border-slate-200 bg-white px-5 py-4 text-xs font-bold uppercase tracking-wide text-slate-600">Acomodações</div>
