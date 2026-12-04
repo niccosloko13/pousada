@@ -31,6 +31,13 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // Fail closed until every existing booking is reconciled with this inventory.
+  if (process.env.PUBLIC_BOOKING_ENABLED !== "true") {
+    return NextResponse.json(
+      { ok: false, error: "ONLINE_BOOKING_TEMPORARILY_UNAVAILABLE" },
+      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } },
+    );
+  }
   try {
     const ip = getClientIp(request);
     const originOk = isTrustedOrigin(request);
