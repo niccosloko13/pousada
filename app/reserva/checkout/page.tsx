@@ -145,7 +145,6 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
         : `${formatCurrencyBRL(breakdown.baseUnitAmount)} por pessoa por diária`
       : "Modelo de preço por diária";
 
-  const mercadoPagoPublicKey = process.env.MERCADOPAGO_PUBLIC_KEY || process.env.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -173,7 +172,6 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           pricingModelLabel={pricingModelLabel}
           breakdown={breakdown}
           pousadaNome={pousadaData.nome}
-          mercadoPagoPublicKey={mercadoPagoPublicKey}
         />
       </main>
       <Footer />
