@@ -83,6 +83,7 @@ export async function createPendingReservation(input: {
   arrivalTime?: string;
   notes?: string;
   holdMinutes?: number;
+  paymentProvider?: "MANUAL_PIX" | "MERCADOPAGO";
 }) {
   await releaseExpiredReservations();
 
@@ -209,7 +210,7 @@ export async function createPendingReservation(input: {
         reservationId: reservation.id,
         amount: new Prisma.Decimal(signalAmount.toFixed(2)),
         status: "PENDING",
-        provider: "MERCADOPAGO",
+        provider: input.paymentProvider ?? "MANUAL_PIX",
       },
     });
 
