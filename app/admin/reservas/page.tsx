@@ -76,7 +76,13 @@ export default async function AdminReservasPage({ searchParams }: PageProps) {
           const breakdown = reservation.breakdown as Record<string, unknown> | null;
           const isTestReservation =
             reservation.notes?.includes("[TESTE_GRATIS]") || breakdown?.testReservation === true || breakdown?.voucherCode === "GRATIS";
-          const originLabel = reservation.channel === "BOOKING_COM" ? "BOOKING" : "SITE";
+          const originLabel =
+            reservation.externalSource === "reception" ? "RECEPÇÃO" :
+            reservation.externalSource === "whatsapp" ? "WHATSAPP" :
+            reservation.externalSource === "telephone" ? "TELEFONE" :
+            reservation.channel === "BOOKING_COM" ? "BOOKING" :
+            reservation.channel === "AIRBNB" ? "AIRBNB" :
+            reservation.channel === "DIRECT_WEB" ? "SITE" : "OUTRO";
           return (
             <article key={reservation.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
