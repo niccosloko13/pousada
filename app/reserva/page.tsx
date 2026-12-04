@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { TrustSealBand } from "@/components/trust/TrustSealBand";
 import { COMPANY_CNPJ, COMPANY_LEGAL_NAME } from "@/lib/company";
 import { logDebug } from "@/lib/security/logger";
+import { brazilDateTime } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -74,8 +75,8 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
 
       const pricing = searchReady ? computeStayPricing(room, checkinRaw, checkoutRaw, adultos, criancasFree, criancasHalf) : null;
 
-      const checkinAt = searchReady ? new Date(`${checkinRaw}T13:00:00`) : null;
-      const checkoutAt = searchReady ? new Date(`${checkoutRaw}T15:00:00`) : null;
+      const checkinAt = searchReady ? brazilDateTime(checkinRaw, "13:00") : null;
+      const checkoutAt = searchReady ? brazilDateTime(checkoutRaw, "15:00") : null;
       const availability =
         searchReady && checkinAt && checkoutAt ? await checkAvailability(room.id, { checkin: checkinAt, checkout: checkoutAt }) : null;
 
