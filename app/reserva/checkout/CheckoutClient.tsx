@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, Coffee, Loader2, Lock, ShieldCheck, Ticket, Timer, Wallet, XCircle } from "lucide-react";
+import { Coffee, Loader2, Lock, ShieldCheck, Timer, Wallet } from "lucide-react";
 import type { StayBreakdown } from "@/lib/reservations/pricing";
 import { formatCurrencyBRL } from "@/lib/reservation";
 import { LegalEntityMini, TrustSealBand } from "@/components/trust/TrustSealBand";
@@ -25,7 +25,6 @@ type CheckoutClientProps = {
   pricingModelLabel: string;
   breakdown: StayBreakdown;
   pousadaNome: string;
-  mercadoPagoPublicKey?: string;
 };
 
 type StepKey = "dados" | "pagamento";
