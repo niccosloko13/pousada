@@ -37,6 +37,7 @@ function parseGuestCount(value: string, fallback: number, min = 0) {
 }
 
 export default async function ReservaPage({ searchParams }: ReservaPageProps) {
+  const publicBookingEnabled = process.env.PUBLIC_BOOKING_ENABLED === "true";
   const params = await searchParams;
 
   const destino = pickValue(params.destino, "Pedrinhas, Ilha Comprida");
@@ -83,7 +84,7 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
       const fitsCapacity = totalGuests <= room.capacity;
       const houseRules = validateHouseRules({ category: room.category, totalGuests, nights: pricing?.nights ?? 0 });
       const passesBusinessRules = houseRules.ok;
-      const isAvailable = Boolean(availability?.available && fitsCapacity && passesBusinessRules);
+      const isAvailable = Boolean(publicBookingEnabled && availability?.available && fitsCapacity && passesBusinessRules);
       const isRecommended = recommendedSlug === room.slug;
 
       return {
@@ -160,9 +161,15 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
       <main className="mx-auto w-full max-w-7xl px-4 py-7 md:px-6 md:py-9">
         <SectionTitle
           eyebrow="Resultado da busca"
-          title="Acomodações disponíveis para suas datas"
-          subtitle="Resultados em tempo real com total da estadia e disponibilidade por período."
+          title={publicBookingEnabled ? "Acomodações disponíveis para suas datas" : "Conheça nossas acomodações"}
+          subtitle={publicBookingEnabled ? "Resultados em tempo real com total da estadia e disponibilidade por período." : "Estamos reconciliando o calendário. A recepção pode confirmar pessoalmente as datas."}
         />
+        {!publicBookingEnabled ? (
+          <section role="status" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950">
+            <p className="font-extrabold">Reservas online em atualização</p>
+            <p className="mt-1">Para evitar reservas duplicadas, o checkout está temporariamente desativado. Consulte diretamente a recepção antes de combinar datas ou efetuar qualquer pagamento.</p>
+          </section>
+        ) : null}
 
         {!searchReady ? (
           <div id="reserva-search" className="mt-6 rounded-3xl border border-cyan-200 bg-white p-5 shadow-sm">
@@ -223,15 +230,15 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
         <section className="mt-4 rounded-2xl border border-cyan-100 bg-cyan-50/70 px-4 py-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-cyan-800">Resultados encontrados</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-cyan-800">{publicBookingEnabled ? "Resultados encontrados" : "Reserva direta temporariamente indisponível"}</p>
               <p className="mt-0.5 text-lg font-black text-slate-900 md:text-xl">
-                {availableCount} {availableCount === 1 ? "opção disponível" : "opções disponíveis"}
+                {publicBookingEnabled ? `${availableCount} ${availableCount === 1 ? "opção disponível" : "opções disponíveis"}` : "Atendimento pela recepção"}
               </p>
               <p className="text-xs text-slate-600 md:text-sm">
                 Mostrando {totalOptions} acomodações analisadas para {checkinLabel} → {checkoutLabel}.
               </p>
             </div>
-            {availableCount > 0 ? (
+            {publicBookingEnabled && availableCount > 0 ? (
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
                 <CircleCheck className="h-4 w-4" />
                 Disponibilidade confirmada
@@ -244,7 +251,7 @@ export default async function ReservaPage({ searchParams }: ReservaPageProps) {
           </div>
         </section>
 
-        {availableCount === 0 ? (
+        {publicBookingEnabled && availableCount === 0 ? (
           <section className="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-6">
             <h2 className="text-lg font-extrabold text-amber-950">Nenhuma acomodação disponível para os filtros atuais</h2>
             <p className="mt-2 text-sm text-amber-900">
