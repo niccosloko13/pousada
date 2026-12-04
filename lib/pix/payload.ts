@@ -1,3 +1,5 @@
+import type { ManualPixConfig } from "@/lib/pix/manualConfig";
+
 export function pixCrc16(text: string): string {
   let crc = 0xffff;
   for (const byte of Buffer.from(text, "utf8")) {
