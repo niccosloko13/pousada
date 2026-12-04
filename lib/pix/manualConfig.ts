@@ -24,11 +24,11 @@ export const EMPTY_PIX_CONFIG: ManualPixConfig = {
   updatedAt: "",
 };
 
-import { createStaticPixPayload, isValidPixCode } from "@/lib/pix/payload";
+import { createStaticPixPayload, isValidStaticPixCode } from "@/lib/pix/payload";
 
 export function validatePixConfig(config:ManualPixConfig) {
   if (config.mode==="disabled") return true;
-  if (config.mode==="copy_paste") return isValidPixCode(config.copyPaste);
+  if (config.mode==="copy_paste") return isValidStaticPixCode(config.copyPaste);
   if (config.mode==="key") {
     try {createStaticPixPayload(config);return true;} catch {return false;}
   }
