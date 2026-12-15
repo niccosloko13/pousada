@@ -8,5 +8,5 @@ export default async function AdminChangePasswordPage() {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
   if (!session.mustChangePassword) redirect("/admin");
-  return <ChangePasswordClient />;
+  return <ChangePasswordClient minimumLength={session.email === "nilce@pousada.local" ? 8 : 14} />;
 }

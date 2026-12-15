@@ -38,7 +38,9 @@ export async function POST(request: Request) {
   const identifier = String(body.username ?? body.email ?? "").trim().toLowerCase();
   const permanentAdminEmail = ["admin", "pousada.local"].join("@");
   const temporaryAdminEmail = ["teste24h", "pousada.local"].join("@");
-  const email = identifier === "admin"
+  const email = identifier === "nilce"
+    ? "nilce@pousada.local"
+    : identifier === "admin"
     ? permanentAdminEmail
     : identifier === "admin-teste"
       ? temporaryAdminEmail
