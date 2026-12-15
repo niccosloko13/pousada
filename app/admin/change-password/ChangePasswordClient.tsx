@@ -51,6 +51,7 @@ export function ChangePasswordClient({ minimumLength = 14 }: { minimumLength?: n
           PASSWORD_CONFIRM_MISMATCH: "A confirmação da nova senha não confere.",
           PASSWORD_REUSE: "Escolha uma senha diferente da temporária.",
           TOO_MANY_ATTEMPTS: "Muitas tentativas. Aguarde antes de tentar novamente.",
+          CSRF_INVALID: "A proteção do formulário expirou. Atualize a página e tente novamente.",
           SESSION_EXPIRED: "Sua sessão expirou. Entre novamente.",
         };
         setError(messages[json.error ?? ""] ?? "Não foi possível alterar a senha. Tente novamente.");

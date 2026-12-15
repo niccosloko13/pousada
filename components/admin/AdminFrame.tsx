@@ -26,13 +26,14 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
     }
 
+    if (isAuthPage) return;
     fetch("/api/admin/auth/csrf", { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.json())
       .then((json: { csrfToken?: string }) => {
         if (json.csrfToken) setCsrfToken(json.csrfToken);
       })
       .catch(() => {});
-  }, []);
+  }, [isAuthPage]);
 
   async function logout() {
     await fetch("/api/admin/auth/logout", { method: "POST", headers: { "x-admin-csrf": csrfToken } });
