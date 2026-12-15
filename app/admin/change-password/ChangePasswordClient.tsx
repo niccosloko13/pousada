@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
 
-export function ChangePasswordClient() {
+export function ChangePasswordClient({ minimumLength = 14 }: { minimumLength?: number }) {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -47,7 +47,7 @@ export function ChangePasswordClient() {
       if (!response.ok || !json.ok) {
         const messages: Record<string, string> = {
           CURRENT_PASSWORD_INVALID: "A senha temporária está incorreta.",
-          PASSWORD_POLICY: "Use pelo menos 14 caracteres, com maiúscula, minúscula, número e símbolo.",
+          PASSWORD_POLICY: `Use pelo menos ${minimumLength} caracteres, com maiúscula, minúscula, número e símbolo.`,
           PASSWORD_CONFIRM_MISMATCH: "A confirmação da nova senha não confere.",
           PASSWORD_REUSE: "Escolha uma senha diferente da temporária.",
           TOO_MANY_ATTEMPTS: "Muitas tentativas. Aguarde antes de tentar novamente.",
@@ -104,7 +104,7 @@ export function ChangePasswordClient() {
             onChange={(event) => setNewPassword(event.target.value)}
             autoComplete="new-password"
             required
-            minLength={14}
+            minLength={minimumLength}
             maxLength={128}
             className="h-12 w-full rounded-xl border border-slate-300 px-3 outline-none focus:ring-2 focus:ring-emerald-600"
           />
@@ -118,14 +118,14 @@ export function ChangePasswordClient() {
             onChange={(event) => setConfirmPassword(event.target.value)}
             autoComplete="new-password"
             required
-            minLength={14}
+            minLength={minimumLength}
             maxLength={128}
             className="h-12 w-full rounded-xl border border-slate-300 px-3 outline-none focus:ring-2 focus:ring-emerald-600"
           />
         </label>
 
         <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-950">
-          A senha precisa ter pelo menos 14 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.
+          A senha precisa ter pelo menos {minimumLength} caracteres, incluindo letra maiúscula, minúscula, número e símbolo.
         </div>
 
         {error ? (
